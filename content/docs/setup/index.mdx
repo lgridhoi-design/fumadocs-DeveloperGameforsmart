@@ -1,7 +1,7 @@
 ---
 title: Setup
 icon: Settings
-description: Persiapan proyek dari nol — scaffold Next.js 14, Tailwind v4 + shadcn, dan Supabase + .env — sampai `npm run dev` jalan di port 3002.
+description: Persiapan proyek dari nol — scaffold Next.js 14, Tailwind v4 + shadcn, dan konfigurasi env Supabase — sampai `npm run dev` jalan di port 3002.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -9,10 +9,10 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 
 # Setup
 
-Satu halaman untuk seluruh persiapan proyek sebelum logika game ditulis — mengikuti `gfs/Memory-Game`. Target akhir: `npm run dev` jalan di `http://localhost:3002`, `.env.local` terisi, dan 1 project Supabase siap diisi skema di bab [Database](/docs/database).
+Satu halaman untuk seluruh persiapan proyek sebelum logika game ditulis — mengikuti `Memory-Game`. Target akhir: `npm run dev` jalan di `http://localhost:3002`, `.env.local` terisi, dan project Supabase siap diisi skema di bab [Database](/docs/database).
 
 <Callout title="Prasyarat">
-  **Node.js 18+** • **npm** (proyek asli juga punya `yarn.lock`) • **Akun Google** (untuk Supabase + OAuth di bab [Login](/docs/login)) • **1 project Supabase gratis**.
+  **Node.js 18+** • **npm** • **1 project Supabase gratis** (untuk Auth, Database, dan Realtime).
 </Callout>
 
 <Steps>
@@ -28,15 +28,15 @@ npx create-next-app@14 memory-game \
 
 | Flag | Alasan |
 | --- | --- |
-| `@14` (14.2.16) | Kompatibel dengan `@supabase/ssr` |
-| `--no-src-dir` | `app/`, `components/`, `lib/` di root, bukan `src/` |
+| `@14` (14.2.16) | Versi Next.js yang dipakai di `Memory-Game` |
+| `--no-src-dir` | `app/`, `components/`, `contexts/`, `lib/` berada di root |
 | `--import-alias "@/*"` | Semua import `@/...` mengarah ke root |
 
-Install package inti (sisanya menyusul per bab):
+Install package inti yang dipakai `Memory-Game`:
 
 ```bash
 npm install next@14.2.16 react@^18 react-dom@^18
-npm install @supabase/supabase-js @supabase/ssr
+npm install @supabase/supabase-js
 npm install zod sonner lucide-react framer-motion
 npm install qrcode.react html5-qrcode
 ```
@@ -47,13 +47,23 @@ Port **3002** untuk dev & production (`package.json`):
 { "scripts": { "build": "next build", "dev": "next dev -p 3002", "start": "next start -p 3002" } }
 ```
 
-Nilai ini juga dipakai `NEXT_PUBLIC_SITE_URL`. `tsconfig.json` bawaan scaffold sudah benar selama `paths` = `@/*` → `./*`. Opsional seperti proyek asli (`next.config.mjs`):
+Konfigurasi `next.config.mjs` di proyek asli:
 
 ```js
+/** @type {import('next').NextConfig} */
 const nextConfig = {
-  eslint: { ignoreDuringBuilds: true },
-  typescript: { ignoreBuildErrors: true },
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  images: {
+    unoptimized: true,
+  },
 }
+
+export default nextConfig
 ```
 
 </Step>
@@ -61,68 +71,59 @@ const nextConfig = {
 
 ### Tailwind v4 + shadcn/ui
 
-Tailwind v4 **tanpa `tailwind.config.js`** — konfigurasi ditulis di CSS. `autoprefixer` tidak dibutuhkan lagi.
+Tailwind v4 **tanpa `tailwind.config.js`** — konfigurasi ditulis di CSS.
 
 ```bash
 npm install -D tailwindcss @tailwindcss/postcss postcss tw-animate-css
 npm install tailwindcss-animate
 ```
 
-`postcss.config.mjs` — satu plugin saja:
+`postcss.config.mjs`:
 
 ```js
 const config = { plugins: { '@tailwindcss/postcss': {} } }
 export default config
 ```
 
-`app/globals.css` — entry point:
+`app/globals.css` — font pixel-art (`public/font/PressStart2P.ttf`) dan import Tailwind v4:
 
 ```css
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('/font/PressStart2P.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+.pixel-font {
+  font-family: var(--font-pixel);
+}
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 ```
 
-Font pixel-art (`public/font/`, lalu `@font-face` di awal `globals.css`):
+Variabel tema (`:root` di `app/globals.css`):
 
 ```css
-@font-face {
-  font-family: 'Press Start 2P';
-  src: url('/font/PressStart2P.ttf') format('truetype');
-  font-display: swap;
-}
-/* Duplikat pola yang sama untuk 'LPMQ Misbah' (teks Arab/RTL) */
-
 :root {
   --font-pixel: 'Press Start 2P', cursive;
-  --font-system: -apple-system, 'Segoe UI', Roboto, sans-serif;
-}
-```
-
-Tema warna (`oklch`, pola shadcn):
-
-```css
-:root {
+  --font-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   --background: oklch(1 0 0);
   --foreground: oklch(0.3 0 0);
   --primary: oklch(0.65 0.15 45);
   --radius: 0.75rem;
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-primary: var(--primary);
-}
 ```
 
-Lalu init shadcn (pilih **new-york** • **neutral** • **css variables: yes**) dan pasang komponen game:
+Lalu init shadcn dan pasang komponen UI yang digunakan di `components/ui/`:
 
 ```bash
 npx shadcn@latest init
-npx shadcn@latest add button card input label badge slider select dialog
-npx shadcn@latest add alert-dialog separator progress tooltip toast carousel
+npx shadcn@latest add button card input label progress select separator dialog alert-dialog toast tooltip
 ```
 
 </Step>
@@ -130,14 +131,15 @@ npx shadcn@latest add alert-dialog separator progress tooltip toast carousel
 
 ### Supabase & `.env.local`
 
-Buat **1 project** di `supabase.com/dashboard` (mis. `memory-quiz-main`, region terdekat), lalu ambil dari **Settings → API**:
+Buat project di `supabase.com/dashboard`, lalu salin kredensial dari **Settings → API**:
 
-| Kunci | Dipakai untuk |
+| Variabel | Dipakai untuk |
 | --- | --- |
-| `Project URL` | Endpoint REST/Realtime |
-| `anon / public key` | Dari browser, dibatasi RLS — satu-satunya key yang dipakai tutorial ini |
+| `NEXT_PUBLIC_SUPABASE_URL` | Endpoint REST, Auth & Realtime project utama |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Kunci publik browser (dibatasi RLS) |
+| `NEXT_PUBLIC_SITE_URL` | Base URL aplikasi lokal/produksi (`http://localhost:3002`) |
 
-`.env.local` (diabaikan git):
+Contoh isi `.env.local` (**jangan pernah commit token atau kunci asli ke Git/dokumentasi**):
 
 ```plaintext
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
@@ -145,23 +147,24 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 NEXT_PUBLIC_SITE_URL=http://localhost:3002
 ```
 
-`lib/supabase.ts` memakai placeholder agar `npm run build` tidak crash saat env kosong:
+<Callout title="Catatan arsitektur dual-database">
+Untuk mengikuti bab [Database](/docs/database) dan [Backend](/docs/backend) versi sederhana, cukup isi tiga variabel di atas. Namun jika kamu menyalin modul `lib/supabase-players.ts` dari repositori `Memory-Game`, repositori asli juga mendukung variabel tambahan `NEXT_PUBLIC_SUPABASE_PLAYERS_URL` dan `NEXT_PUBLIC_SUPABASE_PLAYERS_ANON_KEY` (serta service role key di sisi server) dengan placeholder serupa.
+</Callout>
+
+`lib/supabase.ts` membaca URL & anon key dengan aman menggunakan `createClient`:
 
 ```ts
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key'
+import { createClient } from "@supabase/supabase-js"
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+export const isSupabaseConfigured = () => Boolean(supabaseUrl && supabaseAnonKey)
 ```
 
-Tegaskan di `next.config.mjs` agar tersedia saat build:
-
-```js
-env: {
-  NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-},
-```
-
-> Skema SQL (`sessions`, `participants`, `quizzes` + Realtime + RLS) **tidak di sini** — jalankan dari SQL Editor mengikuti bab [Database](/docs/database).
+> Skema SQL (`sessions`, `participants`, `quizzes` + Realtime + RLS) dijalankan di SQL Editor mengikuti bab [Database](/docs/database).
 
 </Step>
 <Step>

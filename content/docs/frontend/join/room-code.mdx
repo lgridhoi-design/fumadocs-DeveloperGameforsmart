@@ -71,11 +71,11 @@ File ini cuma 6 baris, tapi tiap baris ada alasannya:
 - Contoh: buka /join/K7P2MA → roomCode berisi K7P2MA. Buka /join/abc → roomCode berisi abc (huruf kecil, nanti di-uppercase di page.tsx, bukan di sini).
 
 **Baris 5: redirect ke /join?room= + roomCode**
-- Tidak ada validasi panjang 6 di sini. Sengaja — validasi 6 digit ada di page.tsx baris 267-270. File ini buta, tugasnya teruskan apa pun.
+- Tidak ada validasi panjang 6 di sini. Sengaja — validasi 6 digit ada di `app/join/page.tsx:59`. File ini hanya meneruskan parameter ke halaman tujuan.
 - Setelah baris ini, kode di bawahnya (kalau ada) tidak akan jalan karena `redirect` melempar exception khusus Next.js.
 
 <Callout type="info">
-Alur sambungannya: `redirect` ini mendarat di `app/join/page.tsx:40` — `searchParams.get("room")` → `useState(roomCodeParam.toUpperCase())` → `useEffect auto-join` kalau panjangnya 6. Jadi shortlink + auto-join itu dua file yang kerja sama.
+Alur sambungannya: `redirect` ini mendarat di `app/join/page.tsx:21-23` — `searchParams.get("room")` → `useState(roomCodeParam.toUpperCase())` sehingga kolom input langsung terisi kode room.
 </Callout>
 
 ---
@@ -92,7 +92,7 @@ Alur sambungannya: `redirect` ini mendarat di `app/join/page.tsx:40` — `search
 <Tab value="Link Rusak">
 1. Buka `http://localhost:3002/join/ZZ` (cuma 2 huruf)
 2. Tetap di-redirect ke `/join?room=ZZ`, tidak 404 — karena file ini tidak validasi
-3. Baru di `/join`, `page.tsx:267` menolak karena `code.length !== 6` → tampil form kosong manual. Ini perilaku yang benar: redirect tetap, validasi di halaman tujuan.
+3. Baru di `/join`, `page.tsx:59` menolak jika panjangnya tidak 6 digit saat diklik GABUNG. Ini perilaku yang benar: redirect tetap, validasi di halaman tujuan.
 </Tab>
 <Tab value="Buka Langsung Tanpa Link">
 1. Buka `http://localhost:3002/join` tanpa kode

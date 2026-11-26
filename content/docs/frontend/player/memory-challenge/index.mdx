@@ -3,7 +3,7 @@ title: "Player: Memory Challenge"
 description: "Kode lengkap halaman Memory Challenge pemain pada aplikasi Memory Game."
 ---
 
-Halaman ini adalah fase **mini game memory card** di sisi pemain. Pemain mencocokkan kartu memori berpasangan sebelum jawaban kuis dihitung — lihat detail kartu di [Overview & Arsitektur — Aset Kartu Memori](/docs/memory-game#aset-game-kartu-memori).
+Halaman ini adalah fase **mini game memory card** di sisi pemain. Pemain mencocokkan kartu memori berpasangan sebelum/di sela menjawab soal kuis — lihat detail kartu di [Overview & Arsitektur — Aset Game](/docs#aset-game-kartu-memori).
 
 Berikut tampilan aset kartu yang dipakai:
 
@@ -24,7 +24,6 @@ import { MemoryGame } from "@/components/game/memory-game"
 import { roomManager } from "@/lib/room-manager"
 import { supabaseRoomManager } from "@/lib/supabase-room-manager"
 import { useRoom } from "@/hooks/use-room"
-import { sessionManager } from "@/lib/supabase-session-manager"
 import {
   canAccessMemoryChallenge,
   getQuizProgress,
@@ -33,7 +32,6 @@ import {
 } from "@/lib/quiz-memory-flow"
 import { supabase } from "@/lib/supabase"
 import { isPlayersSupabaseConfigured, supabasePlayers } from "@/lib/supabase-players"
-import { getServerNow, syncServerTime } from "@/lib/server-time"
 import { MemoryGameShell, MemoryStatusScreen } from "./components/memory-game-shell"
 import { MemoryCompletedScreen } from "./components/memory-completed-screen"
 
@@ -57,29 +55,16 @@ export default function MemoryChallengePage({ params }: MemoryChallengePageProps
   const targetMatches = gameMode === "hard" ? 10 : gameMode === "medium" ? 8 : 6
 
   useEffect(() => {
-    const loadPlayerData = async () => {
-      try {
-        const sessionId = sessionManager.getSessionIdFromStorage()
-        if (sessionId) {
-          const sessionData = await sessionManager.getSessionData(sessionId)
-          if (sessionData && sessionData.user_type === 'player') {
-            setPlayerId(sessionData.user_data.id)
-            setPlayerData(sessionData.user_data)
-          }
-        }
-        if (typeof window !== 'undefined') {
-          const player = localStorage.getItem("currentPlayer")
-          if (player) {
-            const playerInfo = JSON.parse(player)
-            setPlayerId(playerInfo.id)
-            setPlayerData(playerInfo)
-          }
-        }
-      } catch (error) {
-        console.error("[Memory Challenge] Error loading player data:", error)
+    if (typeof window !== 'undefined') {
+      const player = localStorage.getItem("currentPlayer")
+      if (player) {
+        try {
+          const playerInfo = JSON.parse(player)
+          setPlayerId(playerInfo.id)
+          setPlayerData(playerInfo)
+        } catch {}
       }
     }
-    loadPlayerData()
   }, [])
 
   useEffect(() => {
@@ -165,10 +150,8 @@ export default function MemoryChallengePage({ params }: MemoryChallengePageProps
 
   useEffect(() => {
     if (gameCompleted || !room) return
-    syncServerTime()
-
     const interval = setInterval(() => {
-      const now = getServerNow()
+      const now = Date.now()
       if (!room.startedAt) {
         setTimeElapsedMs(Number.MAX_SAFE_INTEGER)
         return
@@ -230,7 +213,7 @@ export default function MemoryChallengePage({ params }: MemoryChallengePageProps
             try {
               const gameStartMs = room?.startedAt ? new Date(room.startedAt).getTime() : 0
               const actualDurationSeconds = gameStartMs > 0
-                ? Math.max(1, Math.floor((getServerNow() - gameStartMs) / 1000))
+                ? Math.max(1, Math.floor((Date.now() - gameStartMs) / 1000))
                 : undefined
 
               await roomManager.markPlayerFinished(
@@ -247,7 +230,7 @@ export default function MemoryChallengePage({ params }: MemoryChallengePageProps
               const cp = raw ? JSON.parse(raw) : null
               if (typeof window !== "undefined") {
                 localStorage.setItem(`quiz-last-result-${params.roomCode}`, JSON.stringify({
-                  at: getServerNow(),
+                  at: Date.now(),
                   id: playerId,
                   nickname: cp?.nickname || "",
                   avatar: cp?.avatar || "",

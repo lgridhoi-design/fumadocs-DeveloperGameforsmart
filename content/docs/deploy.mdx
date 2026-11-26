@@ -1,7 +1,7 @@
 ---
 title: Deploy
 icon: Rocket
-description: Men-deploy Memory Game ke Vercel — import repo, lampirkan env produksi, dan atur redirect OAuth.
+description: Men-deploy Memory Game ke Vercel — import repo, lampirkan env produksi, dan verifikasi fitur autentikasi & realtime.
 ---
 
 
@@ -26,7 +26,7 @@ Versi tutorial ini memakai **Vercel** sebagai hosting. Build & deploy otomatis t
 
 ## 1. Push ke Git
 
-Pastikan seluruh proyek sudah masuk ke repo git (config Next.js, `.env.local` **jangan** di-commit — isi env langsung di Vercel):
+Pastikan seluruh proyek sudah masuk ke repo git (`.env.local` **jangan** pernah di-commit — isi env langsung di dashboard Vercel):
 
 ```bash
 git add .
@@ -47,7 +47,7 @@ git push origin main
 
 ## 3. Lampirkan Environment Variables
 
-Di tab **Settings → Environment Variables**, tambahkan (nilai sama dengan lokal, bedanya `NEXT_PUBLIC_SITE_URL` diisi domain produksi):
+Di tab **Settings → Environment Variables**, tambahkan (gunakan kredensial project milikmu sendiri, jangan pernah membocorkan key di repo):
 
 ```plaintext
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
@@ -55,15 +55,16 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 NEXT_PUBLIC_SITE_URL=https://memoryquiz.gameforsmart.com
 ```
 
-Tambahkan ke scope **Production, Preview, dan Development** lalu redeploy aplikasinya. `lib/supabase.ts` membaca tiga variabel ini saat runtime di browser.
+> Catatan: jika deploy langsung menggunakan kode asli `Memory-Game` (arsitektur dua database), tambahkan juga variabel `NEXT_PUBLIC_SUPABASE_PLAYERS_URL` dan `NEXT_PUBLIC_SUPABASE_PLAYERS_ANON_KEY` di pengaturan Vercel.
+
+Tambahkan ke scope **Production, Preview, dan Development**, lalu redeploy aplikasinya.
 
 ---
 
-## 4. Sesuaikan Google OAuth untuk Produksi
+## 4. Konfigurasi Supabase Auth untuk Produksi
 
-1. Di **Google Cloud Console** tambah redirect URI `https://memoryquiz.gameforsmart.com/auth/callback`.
-2. Di **Supabase** (Authentication → Providers → Google) pastikan redirect `https://your-project-id.supabase.co/auth/v1/callback`.
-3. `NEXT_PUBLIC_SITE_URL` di set ke domain produksi (sudah di langkah 3) — dipakai redirect setelah login.
+1. Di **Supabase Dashboard → Authentication → URL Configuration**, atur **Site URL** ke `https://memoryquiz.gameforsmart.com`.
+2. Pastikan provider **Email** aktif dan **Captcha protection** nonaktif jika memakai form login sederhana tanpa token reCAPTCHA (lihat bab [Login](/docs/login)).
 
 ---
 
@@ -77,21 +78,17 @@ Tambahkan ke scope **Production, Preview, dan Development** lalu redeploy aplika
 
 ## Pertimbangan Khusus
 
-### PWA (next-pwa)
-
-Service worker dihasilkan saat build oleh `next-pwa`. Di Vercel, cuma pratinjau terbaru yang disajikan, jadi pengguna mungkin perlu me-refresh sekali setelah rilis baru agar service worker ter-update — wajar untuk aplikasi PWA.
-
 ### Realtime & Route Handler
 
-`app/api/*` dan Supabase Realtime (websocket) berjalan normal di Vercel karena keduanya dipanggil dari sisi client/serverless. Pastikan project Supabase punya akses internet publik (bukan di bawah firewall internal).
+`app/api/*` dan Supabase Realtime (websocket) berjalan normal di Vercel karena keduanya dipanggil dari sisi client/serverless. Pastikan project Supabase dapat diakses dari internet publik.
 
 ### Build tidak menghentikan deploy
 
-`next.config.mjs` menonaktifkan ESLint & TypeScript error saat build (`ignoreDuringBuilds: true`, `ignoreBuildErrors: true`). Ini mempercepat pipeline tapi **sebaiknya tetap jalankan `npm run lint`/`tsc` sebelum push**.
+`next.config.mjs` menonaktifkan ESLint & TypeScript error saat build (`ignoreDuringBuilds: true`, `ignoreBuildErrors: true`). Ini mempercepat pipeline tapi **sebaiknya tetap jalankan `npm run lint` / `npx tsc --noEmit` sebelum push**.
 
 ### Reset state game
 
-Jika game macet dan status room tidak kembali ke `waiting`, bersihkan sesi lama lewat SQL di Supabase:
+Jika game macet dan sesi lama menumpuk, bersihkan sesi lama lewat SQL di Supabase:
 
 ```sql
 DELETE FROM participants WHERE joined_at < NOW() - INTERVAL '24 hours';
@@ -103,10 +100,10 @@ DELETE FROM sessions WHERE created_at < NOW() - INTERVAL '24 hours';
 ## Checklist Deploy
 
 <Callout title="Checklist">
-1. Repo sudah push ke GitHub/GitLab.  
+1. Repo sudah push ke GitHub/GitLab tanpa `.env.local`.  
 2. Project sudah di-import di Vercel & production deploy sukses.  
 3. Env production (`NEXT_PUBLIC_SUPABASE_URL`, `_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`) terisi di Vercel.  
-4. OAuth redirect produksi sudah didaftarkan (Google + Supabase).  
+4. Site URL produksi sudah disetel di Supabase Auth.  
 5. Domain kustom terhubung & HTTPS aktif.  
-6. Verify: buat room → join dari device lain → login Google jalan.
+6. Verify: buka `/` → login Email/Username jalan → **BUAT** room → **GABUNG** dari device lain.
 </Callout>

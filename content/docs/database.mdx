@@ -7,7 +7,7 @@ description: "Satu project Supabase — tiga tabel inti (sessions, participants,
 
 # Database
 
-Sesuai pola minimal, bab ini memakai **satu project Supabase** dengan **3 tabel inti**. Real-time dipakai untuk menyinkronkan room/pemain antar perangkat. Semua operasi memakai **anon key** (tanpa login), jadi RLS dibuka untuk baca/tulis — cukup aman karena hanya berisi data game non-sensitif.
+Sesuai pola minimal, bab ini memakai **satu project Supabase** dengan **3 tabel inti** untuk alur permainan. Real-time dipakai untuk menyinkronkan room/pemain antar perangkat. Untuk autentikasi pengguna (tabel `profiles` & `auth.users`), lihat bab [Login](/docs/login).
 
 > Jalankan seluruh SQL di bawah berurutan di **SQL Editor** project Supabase (tabel → realtime → RLS).
 

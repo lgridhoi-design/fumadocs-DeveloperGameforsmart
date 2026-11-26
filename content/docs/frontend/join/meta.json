@@ -3,8 +3,6 @@
   "icon": "ScanLine",
   "pages": [
     "room-code",
-    "join-card",
-    "join-loading-screen",
-    "access-denied-modal"
+    "join-card"
   ]
 }

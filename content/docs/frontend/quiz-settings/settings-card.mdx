@@ -1,18 +1,16 @@
 ---
 title: "SettingsCard"
-description: "Kartu pengaturan room dan tombol buat room."
+description: "Kartu pengaturan room, pesan error, tombol pilih kuis lain, dan tombol buat ruang."
 ---
 
-Berikut kode lengkap komponen ini dari proyek Memory Game — salin apa adanya ke jalur yang sama di proyek Anda.
+Berikut kode lengkap komponen ini dari proyek `Memory-Game` — salin apa adanya ke jalur yang sama di proyek Anda.
 
 #### app/quiz-settings/components/settings-card.tsx
 
 ```tsx
-import { Settings } from "lucide-react"
+import { Settings, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { TimeLimitSelect } from "./time-limit-select"
-import { QuestionCountSelect } from "./question-count-select"
-import { GameModeButtons } from "./game-mode-buttons"
+import { TimeLimitSelect, QuestionCountSelect, GameModeButtons } from "./quiz-settings-controls"
 
 interface SettingsCardProps {
   isLoadingQuiz: boolean
@@ -26,6 +24,9 @@ interface SettingsCardProps {
   onGameModeChange: (value: "easy" | "medium" | "hard") => void
   isTryOut: boolean
   isCreatingRoom: boolean
+  hasNoQuestions?: boolean
+  errorMessage?: string | null
+  onBack?: () => void
   onCreateRoom: () => void
 }
 
@@ -41,6 +42,9 @@ export function SettingsCard({
   onGameModeChange,
   isTryOut,
   isCreatingRoom,
+  hasNoQuestions = false,
+  errorMessage,
+  onBack,
   onCreateRoom,
 }: SettingsCardProps) {
   return (
@@ -79,19 +83,45 @@ export function SettingsCard({
             <GameModeButtons value={gameMode} onChange={onGameModeChange} />
           </div>
 
+          {errorMessage && (
+            <div className="bg-red-100 border-2 border-black rounded-lg p-2.5 text-center">
+              <p className="text-[9px] sm:text-[10px] font-bold text-red-700 pixel-font leading-relaxed">
+                {errorMessage}
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-col gap-2 pt-2">
             <div className="relative pixel-button-container">
               <div className="absolute inset-0 bg-gradient-to-br from-green-600 to-emerald-600 rounded-lg transform rotate-1 pixel-button-shadow"></div>
               <Button
+                type="button"
                 onClick={onCreateRoom}
-                disabled={isCreatingRoom || isLoadingQuiz}
-                className="relative w-full bg-gradient-to-br from-green-500 to-emerald-500 border-2 border-black rounded-lg text-black hover:bg-gradient-to-br hover:from-green-400 hover:to-emerald-400 transform hover:scale-105 transition-all duration-200 font-bold disabled:hover:scale-100 min-h-[40px] sm:min-h-[44px]"
+                disabled={isCreatingRoom || isLoadingQuiz || hasNoQuestions}
+                className="relative w-full bg-gradient-to-br from-green-500 to-emerald-500 border-2 border-black rounded-lg text-black hover:bg-gradient-to-br hover:from-green-400 hover:to-emerald-400 transform hover:scale-105 transition-all duration-200 font-bold disabled:hover:scale-100 disabled:opacity-60 min-h-[40px] sm:min-h-[44px]"
               >
                 <span className="pixel-font text-[10px] sm:text-xs">
-                  {isTryOut ? "MULAI LATIHAN" : "BUAT RUANG"}
+                  {isCreatingRoom
+                    ? "MEMBUAT SESI..."
+                    : isTryOut
+                      ? "MULAI LATIHAN"
+                      : "BUAT RUANG"}
                 </span>
               </Button>
             </div>
+
+            {onBack && (
+              <Button
+                type="button"
+                onClick={onBack}
+                disabled={isCreatingRoom}
+                variant="outline"
+                className="w-full bg-white/90 hover:bg-white border-2 border-black rounded-lg text-black font-bold min-h-[36px]"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
+                <span className="pixel-font text-[9px] sm:text-[10px]">PILIH KUIS LAIN</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 ---
 title: Struktur Folder
 icon: FolderTree
-description: Peta lengkap direktori proyek — app/, components/, lib/, hooks/, locales/, dan pola organisasi per halaman.
+description: Peta lengkap direktori proyek Memory-Game — app/, components/, contexts/, lib/, hooks/, dan public/.
 ---
 
 
@@ -9,153 +9,141 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 # Struktur Folder
 
-Setelah toolchain beres, kita perlu tahu **di mana setiap kode diletakkan**. Struktur ini mengikuti aturan App Router + kebiasaan organizer proyek asli: komponen besar dipecah per fungsi, dan setiap halaman kompleks punya folder `components/` sendiri.
+Setelah toolchain beres, kita perlu tahu **di mana setiap kode diletakkan**. Struktur ini mengikuti App Router pada proyek `Memory-Game`: komponen besar dipecah per fungsi, komponen global diletakkan di `components/`, dan komponen khusus halaman diletakkan di folder `components/` di dalam route tersebut.
 
 ---
 
-## Struktur Folder
+## Peta Direktori
 
 ```
 memory-game/
-├── app/                     # Routing & halaman (App Router)
-│   ├── layout.tsx           # Root layout: metadata, fonts, providers
-│   ├── globals.css          # Tailwind v4, tema, animasi pixel
-│   ├── page.tsx             # Home: pilih Host atau Player
-│   ├── auth/callback/       # Redirect dari Google OAuth
-│   ├── login/               # Login Google + email/password
-│   ├── select-quiz/         # Host memilih & mencari quiz
+├── app/                         # Routing & halaman (Next.js App Router)
+│   ├── layout.tsx               # Root layout: AuthProvider, AuthGuard, PageTransition
+│   ├── globals.css              # Tailwind v4, font, tema, animasi pixel
+│   ├── not-found.tsx            # Halaman 404 custom
+│   ├── page.tsx                 # Home: ProfileMenu/LOGIN + tombol BUAT & GABUNG
+│   ├── login/                   # Login Email/Username + Password (+ daftar eksternal)
+│   ├── select-quiz/             # Host memilih & mencari quiz
 │   │   ├── page.tsx
 │   │   ├── SelectQuizContent.tsx
-│   │   └── components/      # quiz-card, quiz-filter-bar, pagination, …
-│   ├── quiz-settings/       # Atur jumlah soal, waktu, mode game
+│   │   └── components/          # categories, quiz-filter-bar, quiz-card, quiz-detail-dialog, pagination, empty-state
+│   ├── quiz-settings/           # Atur batas waktu, jumlah soal, mode game / tryout
 │   │   ├── page.tsx
-│   │   └── components/      # settings-card, time-limit-select, …
+│   │   └── components/          # settings-card, quiz-settings-controls
 │   ├── host/
-│   │   ├── [roomCode]/      # Sub-route host (dengan [roomCode] dinamis)
-│   │   │   ├── page.tsx     # re-export → lobby/page
-│   │   │   ├── lobby/       # Daftar player + share room
-│   │   │   └── monitor/     # Progres player & timer
-│   │   └── leaderboard/     # Ranking akhir host
-│   ├── join/                # Player masukkan kode room + nickname
+│   │   ├── [roomCode]/          # Sub-route host dengan parameter dinamis [roomCode]
+│   │   │   ├── page.tsx         # re-export → lobby/page
+│   │   │   ├── lobby/           # Daftar player, bagikan kode/QR, mulai countdown
+│   │   │   └── monitor/         # Progres player & timer live
+│   │   └── leaderboard/         # Ranking akhir host
+│   ├── join/                    # Player masukkan kode room + pilih avatar
 │   │   ├── page.tsx
-│   │   ├── [roomCode]/      # Join langsung lewat URL
-│   │   └── components/      # join-card, room-code, access-denied-modal, …
+│   │   ├── [roomCode]/          # Shortlink /join/[roomCode] → redirect ke /join?room=...
+│   │   └── components/          # join-card
 │   ├── player/
-│   │   └── [roomCode]/      # Area pemain
-│   │       ├── waiting/     # Ruang tunggu sebelum mulai
-│   │       ├── quiz/        # Menjawab kuis
+│   │   └── [roomCode]/          # Area pemain
+│   │       ├── waiting/         # Ruang tunggu sebelum mulai
 │   │       ├── game/
 │   │       │   ├── countdown/          # Hitung mundur 10 detik
 │   │       │   └── memory-challenge/   # Mini game kartu memori
-│   │       └── result/      # Hasil akhir pemain
-│   └── api/                 # Route Handlers (server-only logic)
-│       └── rooms/[roomCode]/join, heartbeat, countdown-state
-├── components/              # Komponen React yang dipakai ulang
-│   ├── ui/                  # Komponen shadcn (button, card, dialog…)
-│   ├── layout/              # page-title, game-background, page-corner-logos
-│   ├── game/                # memory-game, countdown-timer
-│   ├── player/              # Grid avatar player, nama player
-│   ├── join/                # QR scanner, avatar selector
-│   ├── branding/            # Logo MemoryQuiz / GameForSmart
-│   ├── feedback/            # Toast & notifikasi
-│   ├── home/                # Elemen landing page
-│   └── providers/           # i18n-initializer, rtl-provider
+│   │       ├── quiz/            # Menjawab kuis + opsi diacak
+│   │       └── result/          # Hasil akhir pemain
+│   └── api/                     # Route Handlers (server-only)
+│       ├── quizzes/[id]/
+│       └── rooms/               # create, [roomCode], join, participant, heartbeat, countdown-state
+├── components/                  # Komponen React lintas halaman
+│   ├── auth/                    # auth-guard.tsx (proteksi rute & redirect)
+│   ├── ui/                      # Komponen shadcn/ui (button, card, dialog, select, ...)
+│   ├── layout/                  # game-background, page-corner-logos, floating-action-buttons, page-title, dll.
+│   ├── game/                    # memory-game.tsx (inti mini game), countdown-timer.tsx
+│   ├── player/                  # player-name.tsx, robust-google-avatar.tsx, virtualized-player-grid.tsx
+│   ├── join/                    # avatar-selector.tsx, qr-scanner.tsx
+│   ├── branding/                # logos.tsx (Logo GameForSmart / MemoryQuiz)
+│   ├── feedback/                # pixel-toast.tsx
+│   └── guards/                  # fullscreen-button.tsx, fullscreen-guard.tsx
 ├── contexts/
-│   └── AuthContext.tsx       # State autentikasi global (login/logout)
-├── hooks/                    # Hook custom: use-room, use-quiz, dll.
-├── lib/                      # Helper non-UI + client Supabase (sumber "backend")
-├── locale/                   # Terjemahan i18next (en/id/ar + folder rtl)
-├── public/                   # Aset statis
-│   ├── font/                 # PressStart2P.ttf, LPMQ_IsepMisbah.ttf
-│   ├── memogame/             # Gambar kartu memori (*.webp)
-│   ├── avatars/              # Avatar player (ava1..ava16)
-│   ├── images/ flag/ audio/  # OG image, bendera, suara
-│   └── sw.js + manifest      # Output PWA (di-generate saat build)
-└── .env.local                # Kredensial (tidak di-git)
+│   └── AuthContext.tsx          # State autentikasi global (user, profile, loading, logout)
+├── hooks/                       # use-room, use-quiz, use-synchronized-timer, use-server-synchronized-countdown
+├── lib/                         # Supabase client, room manager, progress, timer, display-name
+├── data/                        # indonesian-names.json
+└── public/                      # Aset statis: ava1..16.webp, /memogame/*.webp, /font/, /images/, /audio/
 ```
-
-> Skema SQL (tabel `sessions`, `participants`, `quizzes` + Realtime + RLS) tidak disimpan sebagai file — dijalankan langsung dari **SQL Editor Supabase**, lihat [Database](/docs/database).
 
 ---
 
 ## `app/` — Routing
 
-Setiap folder route minimal punya `page.tsx`. Saat halaman makin besar, komponen khusus diletakkan di `components/` di dalam folder tersebut:
+Setiap folder route memiliki `page.tsx`. Jika halaman memiliki komponen UI khusus, file-file tersebut disimpan di subfolder `components/` di samping `page.tsx`:
 
 ```
 app/player/[roomCode]/result/
 ├── page.tsx
 └── components/
     ├── player-result-card.tsx
-    └── result-screens.tsx
+    ├── player-result-logic.ts
+    ├── result-background.tsx
+    ├── result-screens.tsx
+    ├── result-stats-grid.tsx
+    ├── types.ts
+    └── use-result-data.ts
 ```
 
-- **Route dinamis** memakai kurung siku `[roomCode]` — dibaca dari `params` di server component. Contoh sumber: `app/host/[roomCode]/lobby/page.tsx`, `app/join/[roomCode]/page.tsx`, `app/player/[roomCode]/quiz/page.tsx`.
-- **`app/api/`** berisi Route Handlers (`route.ts`) — satu-satunya tempat logic server. Di tutorial ini hanya ada 3: `rooms/[roomCode]/join`, `rooms/[roomCode]/heartbeat`, `rooms/[roomCode]/countdown-state` (lihat bab [Backend](/docs/backend)).
-- Halaman `host/[roomCode]/page.tsx` **hanya me-re-export** ke `./lobby/page` — diperlukan agar routing Next.js aktif.
-- Layout nested bisa diperluas: `app/player/[roomCode]` bisa punya `layout.tsx` sendiri kalau perlu header/shell bersama.
+- **Route dinamis** memakai kurung siku `[roomCode]` untuk membaca kode room lewat `params`.
+- **`app/host/[roomCode]/page.tsx`** me-re-export `./lobby/page` agar URL `/host/123456` langsung membuka lobby.
+- **Proteksi rute** tidak dilakukan satu per satu secara manual di setiap file, melainkan terpusat melalui `AuthGuard` di `app/layout.tsx` untuk `/select-quiz`, `/quiz-settings`, dan `/join`.
 
 ---
 
-## `components/` — Organisasi per Fungsi
+## `components/` & `contexts/` — Komponen Global
 
-| Folder | Isi |
+| Folder / File | Isi |
 | --- | --- |
-| `ui/` | shadcn components (button, card, dialog, dst.) |
-| `layout/` | `page-title.tsx`, `game-background.tsx`, `page-corner-logos.tsx` |
-| `game/` | `memory-game.tsx` (inti mini game), `countdown-timer.tsx` |
-| `player/` | Grid & daftar pemain (dipakai host/player) |
-| `join/` | `avatar-selector.tsx`, `qr-scanner.tsx` |
-| `guards/` | `fullscreen-guard.tsx` — wajib fullscreen sebelum masuk game |
-| `providers/` | `i18n-initializer`, `rtl-provider` (RTL saat bahasa Arab) |
-| `branding/` `feedback/` `home/` | Logo, toast/notifikasi, elemen landing |
+| `contexts/AuthContext.tsx` | Provider sesi Supabase (`user`, `profile` dari tabel `profiles`, `loading`, `logout`) |
+| `components/auth/auth-guard.tsx` | Redirect ke `/login?redirect=...` jika belum login pada rute terproteksi |
+| `components/ui/` | Komponen dasar shadcn (button, card, dialog, input, select, progress, dll.) |
+| `components/layout/` | `game-background.tsx`, `page-corner-logos.tsx`, `floating-action-buttons.tsx`, `page-title.tsx`, `page-transition.tsx`, `falling-pixel-cards.tsx`, `pixel-background-elements.tsx`, `cached-image.tsx` |
+| `components/game/` | `memory-game.tsx`, `countdown-timer.tsx` |
+| `components/player/` | `player-name.tsx`, `robust-google-avatar.tsx`, `virtualized-player-grid.tsx` |
+| `components/join/` | `avatar-selector.tsx`, `qr-scanner.tsx` |
+| `components/branding/` | `logos.tsx` |
+| `components/feedback/` | `pixel-toast.tsx` |
+| `components/guards/` | `fullscreen-button.tsx`, `fullscreen-guard.tsx` |
 
-Selain folder-folder di atas, setiap halaman kompleks punya `components/` **di dalam foldernya sendiri** (mis. `app/host/[roomCode]/lobby/components/`).
-
-<Callout title="Aturan tidak tertulis">
-Komponen yang dipakai >1 halaman → naik ke `components/` (sesuai kategori). Komponen yang hanya dipakai 1 halaman → taruh di folder `components/` milik halaman tersebut. Ini menjaga `components/` tetap bersih di proyek sebesar ini.
+<Callout title="Aturan penempatan komponen">
+Komponen yang dipakai oleh lebih dari satu halaman (contoh: `floating-action-buttons.tsx` untuk Leaderboard Host dan Result Player) diletakkan di `components/layout/`. Komponen yang spesifik untuk satu halaman diletakkan di `components/` milik halaman tersebut.
 </Callout>
 
 ---
 
-## `lib/` — "Backend" yang Sebenarnya
-
-Seluruh logic game & akses database terkonsentrasi di `lib/` (client-side, dipakai antar halaman):
+## `lib/` & `hooks/`
 
 | File | Fungsi |
 | --- | --- |
-| `supabase.ts` | Client browser + `quizApi` + `isSupabaseConfigured()` |
-| `supabase-server.ts` | Client server (dipakai Route Handler di `app/api`) |
-| `room-manager.ts` | Helper room: join/keluar, update status, mark player finished |
-| `supabase-session-manager.ts` | Baca/tulis data sesi (player/host) di storage |
-| `game-session.ts` | Resolusi sesi game & URL statistik (`STATS_BASE_URL`) |
-| `player-quiz-progress.ts` | Hitung progres soal & urutkan leaderboard |
-| `quiz-memory-flow.ts` | Kapan mini game memory muncul |
-| `score-update-queue.ts` | Antrian update skor (anti rate-limit) |
-| `server-time.ts` / `timer-utils.ts` | Waktu sinkron lintas device |
-| `utils.ts` | `cn()` dari shadcn |
-
-Detail masing-masing di bab [Frontend](/docs/frontend) dan [Backend](/docs/backend).
-
----
-
-## `hooks/`, `contexts/`, `locale/`
-
-- **`hooks/`** — hook custom yang membungkus logika berulang: `use-room` (subscribe status room realtime), `use-quiz` (fetch daftar quiz), `use-synchronized-timer`, `use-directional-icon`.
-- **`contexts/AuthContext.tsx`** — state `user` global (login state) dibagikan ke seluruh app.
-- **`locale/`** — file JSON terjemahan i18next: `en.json`, `id.json`, `ar.json` + folder `rtl/` untuk arah teks kanan-ke-kiri.
+| `lib/supabase.ts` | Client browser Supabase + `quizApi` + `isSupabaseConfigured()` |
+| `lib/supabase-server.ts` | Client server (untuk Route Handler di `app/api`) |
+| `lib/supabase-players.ts` | Helper peserta & sesi realtime pada repositori dual-DB |
+| `lib/supabase-room-manager.ts` & `lib/room-manager.ts` | Buat room, join/leave room, countdown, update progress & status |
+| `lib/quiz-memory-flow.ts` | Aturan kapan mini game memory muncul |
+| `lib/player-quiz-progress.ts` | Hitung progres soal & pengurutan peringkat leaderboard |
+| `lib/display-name.ts` | Resolusi nama tampilan user (`fullname` / `nickname` / `username`) |
+| `lib/timer-utils.ts` & `lib/server-time.ts` | Sinkronisasi waktu antar perangkat |
+| `hooks/use-room.ts` | Subscribe status & daftar peserta room secara real-time |
+| `hooks/use-quiz.ts` | Fetch & cache daftar kuis terpaginasi |
+| `hooks/use-synchronized-timer.ts` & `hooks/use-server-synchronized-countdown.ts` | Timer sinkron dan countdown 10 detik |
 
 ---
 
-## `public/` — Aset & Build PWA
+## `public/` — Aset Statis
 
-- Font & gambar kartu memori adalah **konten game** (di-render langsung via `<img>` atau CSS `background-image`).
-- `sw.js`, `workbox-*.js`, `web-app-manifest-*.png` **bukan ditulis manual** — dihasilkan `next-pwa` saat `npm run build`. Jangan dihapus dari git bila menjadi output rutin (lih. [Deploy](/docs/deploy)).
+- `public/font/` — `PressStart2P.ttf` dan `LPMQ_IsepMisbah.ttf`.
+- `public/memogame/*.webp` — 10 gambar hewan untuk kartu memori.
+- `public/ava1.webp` s.d. `public/ava16.webp` — 16 pilihan avatar player.
+- `public/images/` — logo `gameforsmartlogo.webp` & `memoryquizv4.webp`.
 
 <Callout title="Tips">
-Gunakan gambar kartu memori berformat `.webp` dan ukuran kecil (mis. ~512px) karena dirender berulang dalam matrix kartu; hindari ukuran file besar agar animasi flip tetap 60fps.
+Gunakan gambar kartu memori berformat `.webp` berukuran ringan agar animasi buka-tutup kartu tetap mulus di perangkat mobile.
 </Callout>
 
 ---
 
-Struktur lengkap sudah siap. Berikutnya tinggal mengisi logikanya: [Frontend](/docs/frontend) → [Database](/docs/database) → [Backend](/docs/backend) → [Login](/docs/login) → [Deploy](/docs/deploy).
+Struktur lengkap sudah siap. Lanjutkan ke: [Frontend](/docs/frontend) → [Database](/docs/database) → [Backend](/docs/backend) → [Login](/docs/login) → [Deploy](/docs/deploy).

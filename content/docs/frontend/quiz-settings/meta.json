@@ -3,9 +3,6 @@
   "icon": "SlidersHorizontal",
   "pages": [
     "settings-card",
-    "time-limit-select",
-    "question-count-select",
-    "game-mode-buttons",
-    "loading-card"
+    "quiz-settings-controls"
   ]
 }

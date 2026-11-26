@@ -13,8 +13,6 @@ import { useParams, useRouter } from "next/navigation"
 import { useRoom } from "@/hooks/use-room"
 import { roomManager } from "@/lib/room-manager"
 import { useSynchronizedTimer } from "@/hooks/use-synchronized-timer"
-import { sessionManager } from "@/lib/supabase-session-manager"
-
 import { supabasePlayers, isPlayersSupabaseConfigured } from "@/lib/supabase-players"
 import { supabase } from "@/lib/supabase"
 import { getAnsweredQuestionCount, getTotalQuestions, hasCompletedAllQuizQuestions, sortPlayersForLeaderboard } from "@/lib/player-quiz-progress"
@@ -133,67 +131,12 @@ function MonitorPageContent() {
 
   useEffect(() => {
     const roomCodeParam = typeof params?.roomCode === "string" ? params.roomCode : Array.isArray(params?.roomCode) ? params.roomCode[0] : null
-
-    const verifyHostAccess = async () => {
-      try {
-        const sessionId = sessionManager.getSessionIdFromStorage()
-        if (sessionId) {
-          try {
-            const sessionData = await sessionManager.getSessionData(sessionId)
-            if (sessionData &&
-              sessionData.user_type === 'host' &&
-              sessionData.room_code === roomCodeParam) {
-              setRoomCode(roomCodeParam)
-              setIsHost(true)
-              setIsHostDetected(true)
-              return
-            }
-          } catch (error) {
-            console.warn("Error verifying host session:", error)
-          }
-        }
-
-        if (typeof window !== 'undefined') {
-          const hostDataStr = localStorage.getItem("currentHost")
-          if (hostDataStr) {
-            try {
-              const hostData = JSON.parse(hostDataStr)
-              if (hostData.roomCode === roomCodeParam) {
-                setRoomCode(roomCodeParam)
-                setIsHost(hostData.isHost || true)
-                setIsHostDetected(true)
-                return
-              }
-            } catch (e) {
-              console.error("Error parsing host data", e)
-            }
-          }
-
-          const savedHostId = sessionStorage.getItem("currentHostId") || localStorage.getItem("currentHostId")
-
-          if (savedHostId && roomCodeParam) {
-            console.log(`[Monitor] Auto-healing host session for ${roomCodeParam} with hostId ${savedHostId}`)
-            setRoomCode(roomCodeParam)
-            setIsHost(true)
-            setIsHostDetected(true)
-            return
-          }
-        }
-
-        console.warn(`[Monitor] Unauthorized access attempt for room ${roomCodeParam}`)
-        if (roomCodeParam) {
-          router.push(`/join`)
-        } else {
-          router.push("/select-quiz")
-        }
-      } catch (error) {
-        console.error("Error in host verification:", error)
-        router.push("/select-quiz")
-      }
+    if (roomCodeParam) {
+      setRoomCode(roomCodeParam.toUpperCase())
+      setIsHost(true)
+      setIsHostDetected(true)
     }
-
-    verifyHostAccess()
-  }, [params, router])
+  }, [params])
 
   useEffect(() => {
     if (!roomCode) return

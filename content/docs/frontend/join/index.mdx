@@ -12,74 +12,65 @@ import { File, Files, Folder } from 'fumadocs-ui/components/files';
 
 # Join — Player Masuk ke Room
 
-Bayangkan seperti **masuk kelas**: Host sudah buka kelas (room), kamu sebagai **Player** tinggal ketik **kode absen 6 huruf** lalu duduk. Halaman ini yang mengurus itu.
-
-> Kamu tidak perlu paham semua kode sekaligus. Ikuti urutan: lihat peta → lihat gambar → klik tiap nomor → baru salin kode.
+Bayangkan seperti **masuk kelas**: Host sudah buka kelas (room), kamu sebagai **Player** tinggal ketik **kode absen 6 digit** lalu masuk. Halaman ini dilindungi `AuthGuard`, mengambil profil login dari `useAuth()`, dan mengirim permintaan gabung ke `roomManager.joinRoom()`.
 
 ---
 
 ## 0. Mini-Roadmap — Kamu Lagi di Mana?
 
-Wajib baca 10 detik sebelum lanjut:
-
 ```
  ┌─────────────────┐      ┌─────────────────────────┐      ┌──────────────────────────┐
  │  Previous       │      │  📍 CURRENT             │      │  Next                    │
  │  🏠 Dashboard   │ ───▶ │  🔑 Join /join          │ ───▶ │  ⏳ Player Waiting       │
- │  /              │ GABUNG│  ketik kode 6-digit     │ SUKSES│  /player/[code]/waiting  │
+ │  / (wajib login)│ GABUNG│  ketik kode 6-digit     │ SUKSES│  /player/[code]/waiting  │
  │  Host + Player  │      │  👤 Player SAJA         │      │  👤 Player               │
  └─────────────────┘      └─────────────────────────┘      └──────────────────────────┘
 ```
 
 | Previous Screen | 📍 Current Screen | Next Screen |
 | --- | --- | --- |
-| 🏠 `/` Dashboard — klik **GABUNG** | **🔑 `/join` — input kode + pilih avatar (kamu di sini)** | ⏳ `/player/[roomCode]/waiting` — ruang tunggu |
+| 🏠 `/` Dashboard — klik **GABUNG** (atau redirect dari `/login`) | **🔑 `/join` — input kode + pilih avatar (kamu di sini)** | ⏳ `/player/[roomCode]/waiting` — ruang tunggu |
 | Peran: Host + Player | Peran: **Player saja** | Peran: Player |
 
 <Callout title="Untuk Pemula">
-Kalau kamu datang dari link Host seperti `/join?room=ABC123`, halaman ini otomatis melewatkan ketikan dan langsung menampilkan layar **BERGABUNG...**. Itu normal.
+Halaman `/join` tidak lagi mengecek login secara manual di dalam komponen — jika belum login, `AuthGuard` di `app/layout.tsx` otomatis mengarahkan ke `/login?redirect=%2Fjoin`. Kalau kamu datang dari shortlink `/join/123456`, halaman diarahkan ke `/join?room=123456` sehingga kolom kode langsung terisi otomatis.
 </Callout>
 
 ---
 
 ## 1. Lihat Dulu Hasilnya
 
-Ini tampilan yang harus jadi di browser kamu:
-
 ![Halaman Join — kartu GABUNG RUANG](/window/join.png)
 
-Satu kartu ungu-biru di tengah layar. Tidak ada tabel, tidak ada dashboard. Hanya 1 tugas: **masuk room**.
+Satu kartu ungu-biru di tengah layar (`JoinCard`) dengan background pixel (`GameBackground`) dan logo pojok (`PageCornerLogos`).
 
 ---
 
 ## 2. Anatomi Elemen — Bedah 5 Bagian
-
-Klik tiap baris di bawah untuk melihat file kode + efeknya:
 
 <Accordions>
 <Accordion title="1. Kartu BERMAIN SEBAGAI — siapa kamu?">
 
 **Lihat di gambar:** kotak putih atas berisi foto + nama.
 
-**File:** `app/join/components/join-card.tsx:51-77` + `components/join/avatar-selector.tsx`
+**File:** `app/join/components/join-card.tsx:51-77` + `app/join/page.tsx:33-55`
 
 **Efek saat dipakai:**
-- Nama otomatis dari login (Google/email). Tidak bisa diketik manual di sini.
-- Kalau ganti avatar di No.4, foto di sini ikut berubah.
-- Data disimpan ke `localStorage.currentPlayer` agar besok otomatis terisi.
+- Nama otomatis diambil dari `getDisplayName(profile ?? ...)` lewat `useAuth()` (`Email / Username` login).
+- Avatar default diambil dari `profile?.avatar_url` atau `localStorage.currentPlayer` atau `/memogame/cat.webp`. State `hasPickedAvatar` mencegah profil menimpa pilihan manualmu.
 
 </Accordion>
 
-<Accordion title="2. Input KODE RUANG — 6 huruf">
+<Accordion title="2. Input KODE RUANG — 6 digit">
 
 **Lihat di gambar:** kolom tengah besar, placeholder *Masukkan kode ruang 6 digit*.
 
-**File:** `app/join/components/join-card.tsx:94-108` + logika di `app/join/page.tsx:96-119`
+**File:** `app/join/components/join-card.tsx:94-108` + `app/join/page.tsx:57-62, 124-131`
 
 **Efek saat dipakai:**
-- Otomatis UPPERCASE, hanya A-Z + 0-9, maksimal 6. Spasi/simbol dibuang.
-- Paste link panjang `.../join?room=ABC123` → otomatis diekstrak jadi `ABC123` via `extractRoomCodeFromUrl()`.
-- Kosong + klik GABUNG → box merah *Kode ruang harus diisi*.
+- Input menyaring karakter `A-Z` & `0-9`, huruf besar otomatis, maksimal 6 karakter.
+- Paste link seperti `.../join?room=123456` → otomatis mengekstrak 6 digit lewat regex `/\b\d{6}\b/` di prop `onPaste`.
+- Panjang kode bukan 6 digit saat submit → box merah *Kode ruang harus 6 digit*.
 
 </Accordion>
 
@@ -90,9 +81,8 @@ Klik tiap baris di bawah untuk melihat file kode + efeknya:
 **File:** `app/join/components/join-card.tsx:85-92` → `components/join/qr-scanner.tsx` (pakai `html5-qrcode`)
 
 **Efek saat diklik:**
-- Membuka kamera → arahkan ke QR dari layar Host.
-- Berhasil scan → kode terisi otomatis + langsung join (`handleQRScan` di `page.tsx:249-259`).
-- Gagal/tolak kamera → tetap bisa ketik manual.
+- Membuka modal kamera `QRScanner`.
+- Berhasil scan 6 digit → `handleQRScan` (`page.tsx:101-108`) mengisi kode dan langsung memanggil `handleJoinRoom(match[0])`.
 
 </Accordion>
 
@@ -103,9 +93,8 @@ Klik tiap baris di bawah untuk melihat file kode + efeknya:
 **File:** `app/join/components/join-card.tsx:121-132`
 
 **Efek saat diklik:**
-- Avatar terpilih jadi highlight, langsung tampil di kartu No.1.
-- Diprioritaskan: pilihan manual > avatar Google > huruf inisial nama.
-- Tersimpan permanen di browser (tidak perlu pilih ulang besok).
+- `onAvatarSelect` mengaktifkan `hasPickedAvatar(true)` lalu memperbarui `selectedAvatar`.
+- Prioritas tampilan di `JoinCard`: `selectedAvatar || profileAvatarUrl` → fallback inisial huruf pertama `displayName`.
 
 </Accordion>
 
@@ -113,62 +102,54 @@ Klik tiap baris di bawah untuk melihat file kode + efeknya:
 
 **Lihat di gambar:** tombol hijau besar di paling bawah.
 
-**File:** `app/join/page.tsx:121-257 handleJoinRoom` + `lib/room-manager.ts`
+**File:** `app/join/page.tsx:57-99` (`handleJoinRoom`) + `lib/room-manager.ts`
 
 **Efek saat diklik:**
-- Normal → teks jadi `BERGABUNG...` + tombol disabled, lalu pindah ke `/player/[kode]/waiting`.
-- Kode salah → box merah *Ruang tidak ditemukan*.
-- Game sudah mulai → *Game sudah dimulai. Silakan gabung ke ruang baru.*
-- Room khusus kompetisi + kamu tidak terdaftar → popup `AccessDeniedModal`.
-- Sukses → data player + `joinedAt` disimpan via `sessionManager` + `localStorage`.
+- Memanggil `roomManager.joinRoom(activeCode, { id, nickname, avatar }, activeUserId)` dengan `activeUserId = profile?.id || user?.id`.
+- Sukses → simpan `currentPlayer` ke `localStorage`, lalu pindah ke `/player/${activeCode}/waiting`.
+- Gagal → tampilkan `roomError` (*Ruangan tidak ditemukan atau game sudah selesai*).
 
 </Accordion>
 </Accordions>
 
-Struktur file halaman ini:
+Struktur file halaman ini di `Memory-Game`:
 
 <Files>
 <Folder name="app/join" defaultOpen>
 <File name="page.tsx" />
+<Folder name="[roomCode]" defaultOpen>
+<File name="page.tsx" />
+</Folder>
 <Folder name="components" defaultOpen>
 <File name="join-card.tsx" />
-<File name="join-loading-screen.tsx" />
-<File name="access-denied-modal.tsx" />
 </Folder>
 </Folder>
 </Files>
 
-Detail tiap komponen ada di sub-halaman: [room-code](/docs/frontend/join/room-code), [join-card](/docs/frontend/join/join-card), [join-loading-screen](/docs/frontend/join/join-loading-screen), [access-denied-modal](/docs/frontend/join/access-denied-modal).
+Detail sub-halaman: [Join: Kode Room](/docs/frontend/join/room-code) dan [JoinCard](/docs/frontend/join/join-card).
 
 ---
 
 ## 3. Coba Sendiri — 3 Cara Masuk
 
-Pilih caramu, semua bermuara ke tombol yang sama:
-
 <Tabs items={['Ketik Manual', 'Tempel Link', 'Scan QR']}>
 <Tab value="Ketik Manual">
-1. Buka `/join`
-2. Ketik 6 huruf dari Host, contoh `K7P2MA`
+1. Pastikan sudah login, lalu buka `/join`
+2. Ketik 6 digit kode dari Host, contoh `123456`
 3. Pilih avatar → klik **GABUNG RUANG**
-4. Berhasil → pindah ke Waiting otomatis
+4. Berhasil → pindah ke `/player/123456/waiting`
 </Tab>
 <Tab value="Tempel Link">
-1. Salin link dari Host, contoh `https://memoryquiz.gameforsmart.com/join?room=K7P2MA`
-2. Paste langsung ke input kode → input otomatis jadi `K7P2MA` (tanpa link)
+1. Salin link dari Host, contoh `https://memoryquiz.gameforsmart.com/join?room=123456`
+2. Paste ke kolom input → regex `/\b\d{6}\b/` mengambil `123456`
 3. Klik **GABUNG RUANG**
 </Tab>
 <Tab value="Scan QR">
 1. Klik **SCAN** → izinkan kamera
 2. Arahkan ke QR di layar Host
-3. Tidak perlu klik apa-apa lagi — otomatis join
-4. Kalau kamera gagal, kembali ke Ketik Manual
+3. Setelah terbaca 6 digit, otomatis memanggil `handleJoinRoom()`
 </Tab>
 </Tabs>
-
-<Callout type="info">
-Pemula paling sering gagal karena: belum login (otomatis dilempar ke `/login`), salah 1 huruf (O vs 0), atau room sudah `finished`. Cek 3 itu dulu.
-</Callout>
 
 ---
 
@@ -176,24 +157,20 @@ Pemula paling sering gagal karena: belum login (otomatis dilempar ke `/login`), 
 
 <Steps>
 <Step>
-### Salin 1 file utama
-Buat `app/join/page.tsx` di project kamu, paste seluruh kode di Bagian 5 bawah. Ini orkestrasi: cek login, validasi kode, panggil `roomManager.joinRoom()`, lalu `router.push` ke waiting.
+### Salin 1 file utama & shortlink
+Buat `app/join/page.tsx` (kode di Bagian 5) dan `app/join/[roomCode]/page.tsx` ([Join: Kode Room](/docs/frontend/join/room-code)).
 </Step>
 <Step>
-### Salin 3 komponen pendukung
-Salin dari project asli `gfs/Memory-Game`:
-- `app/join/components/join-card.tsx` → tampilan kartu
-- `app/join/components/join-loading-screen.tsx` → layar MEMUAT / BERGABUNG
-- `app/join/components/access-denied-modal.tsx` → popup kompetisi khusus
-- Pastikan `components/join/qr-scanner.tsx`, `components/layout/game-background.tsx`, `lib/room-manager.ts` sudah ada (dibahas di bab Setup/Backend).
+### Salin komponen JoinCard
+Buat `app/join/components/join-card.tsx` ([JoinCard](/docs/frontend/join/join-card)). Pastikan `components/join/qr-scanner.tsx`, `components/layout/game-background.tsx`, `contexts/AuthContext.tsx`, dan `lib/room-manager.ts` sudah tersedia.
 </Step>
 <Step>
-### Jalankan dan uji 2 kondisi
+### Jalankan dan uji
 ```bash
 npm run dev
 # buka http://localhost:3002/join
 ```
-Uji gagal: kosongkan kode → harus muncul box merah. Uji sukses: pakai kode room aktif dari Host → harus pindah ke `/player/[kode]/waiting`.
+Jika belum login, harus diarahkan ke `/login?redirect=%2Fjoin`. Setelah login dan isi kode room aktif, harus pindah ke `/player/[kode]/waiting`.
 </Step>
 </Steps>
 
@@ -201,324 +178,123 @@ Uji gagal: kosongkan kode → harus muncul box merah. Uji sukses: pakai kode roo
 
 ## 5. Kode Lengkap
 
-Salin apa adanya. Jangan ubah kecuali path `@/` kamu berbeda.
+Salin apa adanya dari proyek `Memory-Game`.
 
 #### app/join/page.tsx
 
 ```tsx
 "use client"
 
-import { useState, useEffect, Suspense, useCallback, useRef } from "react"
-import { useSearchParams } from "next/navigation"
-import { useRouter } from "next/navigation"
+import { useState, useEffect, Suspense, useCallback } from "react"
+import { useSearchParams, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
+import getDisplayName from "@/lib/display-name"
 import { roomManager } from "@/lib/room-manager"
-import { sessionManager } from "@/lib/supabase-session-manager"
 import { QRScanner } from "@/components/join/qr-scanner"
 import { PageCornerLogos, pageCornerLogoContentPadding } from "@/components/layout/page-corner-logos"
-import getDisplayName from '@/lib/display-name'
-import { isPlayersSupabaseConfigured } from "@/lib/supabase-players"
-import { getServerNow } from "@/lib/server-time"
 import { GameBackground } from "@/components/layout/game-background"
 import { JoinCard } from "./components/join-card"
-import { JoinLoadingScreen } from "./components/join-loading-screen"
-import { AccessDeniedModal } from "./components/access-denied-modal"
 
 function generatePlayerId(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
-  const prefix = '01m'
-  let result = prefix
-  for (let i = 0; i < 20 - prefix.length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return isPlayersSupabaseConfigured() ? result : Math.random().toString(36).substr(2, 9)
+  return "01m" + Math.random().toString(36).substring(2, 15)
 }
 
 function JoinPageContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
-  const { user, profile: userProfile, loading: authLoading } = useAuth()
+  const { user, profile } = useAuth()
+  const roomCodeParam = searchParams.get("room") || ""
 
-  const isAuthenticated = !!user
-
-  const displayName = userProfile
-    ? getDisplayName(userProfile)
-    : (user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split('@')[0] || 'player')
-
-  const roomCodeParam = searchParams.get("room")
-  const isFromUrlRef = useRef(!!roomCodeParam)
-  const isFromUrlDirect = isFromUrlRef.current
-
-  const [roomCode, setRoomCode] = useState(roomCodeParam ? roomCodeParam.toUpperCase() : "")
-  const [selectedAvatar, setSelectedAvatar] = useState("")
-  const [userChangedAvatar, setUserChangedAvatar] = useState(false)
+  const [roomCode, setRoomCode] = useState(roomCodeParam.toUpperCase())
+  const [selectedAvatar, setSelectedAvatar] = useState("/memogame/cat.webp")
+  const [hasPickedAvatar, setHasPickedAvatar] = useState(false)
+  const [displayName, setDisplayName] = useState("Player")
   const [isJoining, setIsJoining] = useState(false)
   const [roomError, setRoomError] = useState("")
-  const [playerId, setPlayerId] = useState<string>("")
   const [roomCodeError, setRoomCodeError] = useState("")
   const [showScanner, setShowScanner] = useState(false)
-  const [showAccessDeniedAlert, setShowAccessDeniedAlert] = useState(false)
-
-  const [showAutoJoinScreen, setShowAutoJoinScreen] = useState(isFromUrlDirect)
-  const autoJoinFiredRef = useRef(false)
-  const isJoiningRef = useRef(false)
-  const stableAutoJoinAvatarRef = useRef<string>("")
+  const [playerId, setPlayerId] = useState("")
 
   useEffect(() => {
-    const message = searchParams.get("message")
-    if (message === 'host-left') {
-      window.location.href = '/?host-ended=1'
-    }
-  }, [])
+    let id = generatePlayerId()
+    let name = getDisplayName(
+      profile ?? (user ? { email: user.email, username: user.email?.split("@")[0] } : undefined)
+    )
+    let avatar = profile?.avatar_url || "/memogame/cat.webp"
 
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('pendingRedirect', roomCode ? `/join?room=${roomCode}` : '/join')
+    try {
+      const stored = localStorage.getItem("currentPlayer")
+      if (stored) {
+        const p = JSON.parse(stored)
+        if (p.id) id = p.id
+        if (!user && p.nickname) name = p.nickname
+        if (!profile?.avatar_url && p.avatar) avatar = p.avatar
       }
-      router.push('/login')
+    } catch {}
+
+    setPlayerId(id)
+    setDisplayName(name)
+    if (!hasPickedAvatar) {
+      setSelectedAvatar(avatar)
     }
-  }, [authLoading, isAuthenticated, router, roomCode])
-
-  useEffect(() => {
-    setPlayerId(generatePlayerId())
-
-    if (typeof window !== 'undefined') {
-      try {
-        const storedPlayer = localStorage.getItem('currentPlayer')
-        if (storedPlayer) {
-          const player = JSON.parse(storedPlayer)
-          if (player.id) setPlayerId(player.id)
-          if (!selectedAvatar && player.avatar) setSelectedAvatar(player.avatar)
-        }
-      } catch { }
-    }
-  }, [])
-
-  useEffect(() => {
-    if (isAuthenticated && userProfile?.avatar_url && !userChangedAvatar && !autoJoinFiredRef.current) {
-      setSelectedAvatar(userProfile.avatar_url)
-    }
-  }, [isAuthenticated, userProfile, userChangedAvatar])
-
-  const extractRoomCodeFromUrl = (url: string): string => {
-    if (!url) return ""
-    const match = url.match(/\b\d{6}\b/)
-    return match ? match[0] : ""
-  }
-
-  const handlePaste = (e: React.ClipboardEvent) => {
-    const pastedText = e.clipboardData.getData('text')
-    const extractedCode = extractRoomCodeFromUrl(pastedText)
-    if (extractedCode) {
-      setRoomCode(extractedCode)
-      e.preventDefault()
-    }
-  }
+  }, [user, profile, hasPickedAvatar])
 
   const handleJoinRoom = useCallback(async (codeToJoin?: string, avatarToUse?: string) => {
-    if (isJoiningRef.current) return
-    isJoiningRef.current = true
-    setRoomCodeError("")
-    setRoomError("")
-
     const activeCode = (codeToJoin || roomCode).trim().toUpperCase()
-
-    if (!isAuthenticated) {
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('pendingRedirect', activeCode ? `/join?room=${activeCode}` : '/join')
-      }
-      router.push('/login')
-      isJoiningRef.current = false
-      return
-    }
-
-    if (!activeCode) {
-      setRoomCodeError("Kode ruang harus diisi")
-      isJoiningRef.current = false
+    if (!activeCode || activeCode.length !== 6) {
+      setRoomCodeError("Kode ruang harus 6 digit")
       return
     }
 
     setIsJoining(true)
-    let didNavigate = false
+    setRoomError("")
+    setRoomCodeError("")
 
     try {
-      const room = await roomManager.getRoom(activeCode)
-      const profileId = userProfile?.id || null
+      const activeAvatar = avatarToUse || selectedAvatar || profile?.avatar_url || "/memogame/cat.webp"
+      const activePlayerId = playerId || generatePlayerId()
+      const activeUserId = profile?.id || user?.id
 
-      if (!room) {
-        setRoomError("Ruang tidak ditemukan. Periksa kembali kode ruang.")
-        setShowAutoJoinScreen(false)
-        isJoiningRef.current = false
-        return
-      }
-
-      if (room.gameStarted) {
-        setRoomError("Game sudah dimulai. Silakan gabung ke ruang baru.")
-        setShowAutoJoinScreen(false)
-        isJoiningRef.current = false
-        return
-      }
-
-      if (room.allowedUserIds && Array.isArray(room.allowedUserIds) && room.allowedUserIds.length > 0) {
-        const userId = userProfile?.id
-        if (!userId || !room.allowedUserIds.includes(userId)) {
-          setRoomError("Anda tidak terdaftar dalam kompetisi ini. Hanya peserta terdaftar yang bisa masuk.")
-          setShowAccessDeniedAlert(true)
-          setShowAutoJoinScreen(false)
-          isJoiningRef.current = false
-          return
-        }
-      }
-
-      const activeAvatar = avatarToUse !== undefined ? avatarToUse : (selectedAvatar || userProfile?.avatar_url || "")
-      const activeName = displayName.trim()
-
-      const existingPlayer = room.players.find((p: any) =>
-        p.nickname === activeName && p.avatar === activeAvatar
+      const success = await roomManager.joinRoom(
+        activeCode,
+        { id: activePlayerId, nickname: displayName, avatar: activeAvatar } as any,
+        activeUserId
       )
 
-      const getOrGeneratePlayerId = (currentId: string): string => {
-        if (currentId && currentId.trim() !== '') return currentId
-        if (typeof window !== 'undefined') {
-          try {
-            const stored = localStorage.getItem('currentPlayer')
-            if (stored) {
-              const p = JSON.parse(stored)
-              if (p.id && p.id.trim() !== '') return p.id
-            }
-          } catch { }
-        }
-        return generatePlayerId()
-      }
-
-      const validPlayerId = existingPlayer?.id || getOrGeneratePlayerId(playerId)
-      setPlayerId(validPlayerId)
-
-      if (existingPlayer) {
-        try {
-          const existingSessionId = sessionManager.getSessionIdFromStorage()
-          if (existingSessionId) {
-            await sessionManager.getOrCreateSession(
-              'player',
-              { id: validPlayerId, nickname: activeName, avatar: activeAvatar, roomCode: activeCode },
-              activeCode
-            )
-          }
-        } catch (err) {
-          console.warn("[Join] Error updating session:", err)
-        }
-      }
-
-      const success = existingPlayer
-        ? await roomManager.rejoinRoom(activeCode, { id: validPlayerId, nickname: activeName, avatar: activeAvatar }, profileId || undefined)
-        : await roomManager.joinRoom(activeCode, { id: validPlayerId, nickname: activeName, avatar: activeAvatar } as any, profileId || undefined)
-
       if (success) {
-        const updatedRoom = roomManager.getCachedRoom(activeCode) || await roomManager.getRoom(activeCode)
-        const confirmedPlayer = updatedRoom?.players?.find((p: any) => p.nickname === activeName)
-        const finalPlayerId = confirmedPlayer?.id || validPlayerId
-
         const playerData = {
-          id: finalPlayerId,
-          nickname: activeName,
+          id: activePlayerId,
+          user_id: activeUserId,
+          nickname: displayName,
           avatar: activeAvatar,
           roomCode: activeCode,
-          joinedAt: new Date(getServerNow()).toISOString()
+          joinedAt: new Date().toISOString(),
         }
-
-        try {
-          await sessionManager.getOrCreateSession('player', playerData, activeCode)
-        } catch (err) {
-          console.warn("[Join] Error creating session:", err)
-        }
-
-        if (typeof window !== 'undefined') {
-          localStorage.setItem("currentPlayer", JSON.stringify(playerData))
-        }
-
-        didNavigate = true
+        localStorage.setItem("currentPlayer", JSON.stringify(playerData))
         router.push(`/player/${activeCode}/waiting`)
       } else {
-        setRoomError("Gagal bergabung. Silakan coba lagi.")
-        setShowAutoJoinScreen(false)
-        isJoiningRef.current = false
+        setRoomError("Ruangan tidak ditemukan atau game sudah selesai")
+        setIsJoining(false)
       }
-    } catch (error) {
-      console.error("[Join] Unexpected error:", error)
-      setRoomError("Gagal bergabung. Silakan coba lagi.")
-      setShowAutoJoinScreen(false)
-      isJoiningRef.current = false
-    } finally {
-      if (!didNavigate) setIsJoining(false)
+    } catch (err) {
+      console.error("[Join] Error joining room:", err)
+      setRoomError("Gagal bergabung ke ruangan")
+      setIsJoining(false)
     }
-  }, [roomCode, selectedAvatar, isAuthenticated, userProfile, displayName, playerId, router])
+  }, [roomCode, selectedAvatar, displayName, playerId, profile, user, router])
 
   const handleQRScan = (data: string) => {
-    const extractedCode = extractRoomCodeFromUrl(data)
-    if (extractedCode) {
-      setRoomCode(extractedCode)
+    const match = data.match(/\b\d{6}\b/)
+    if (match) {
+      setRoomCode(match[0])
       setShowScanner(false)
-      setRoomCodeError("")
-      const avatar = selectedAvatar || userProfile?.avatar_url || ""
-      if (!selectedAvatar && avatar) setSelectedAvatar(avatar)
-      handleJoinRoom(extractedCode, avatar)
+      handleJoinRoom(match[0])
     }
-  }
-
-  useEffect(() => {
-    if (autoJoinFiredRef.current) return
-    if (!isFromUrlDirect) return
-    if (authLoading) return
-    if (!isAuthenticated) return
-
-    const code = roomCode.trim().toUpperCase()
-    if (code.length !== 6) {
-      setShowAutoJoinScreen(false)
-      return
-    }
-
-    if (!displayName.trim()) return
-
-    autoJoinFiredRef.current = true
-    if (!stableAutoJoinAvatarRef.current) {
-      stableAutoJoinAvatarRef.current = userProfile?.avatar_url || selectedAvatar || ""
-    }
-    const avatar = stableAutoJoinAvatarRef.current
-    if (!selectedAvatar && avatar) setSelectedAvatar(avatar)
-    handleJoinRoom(code, avatar)
-  }, [isFromUrlDirect, authLoading, isAuthenticated, roomCode, displayName, handleJoinRoom])
-
-  useEffect(() => {
-    if (!showAutoJoinScreen) return
-    const timer = setTimeout(() => {
-      if (!autoJoinFiredRef.current) setShowAutoJoinScreen(false)
-    }, 5000)
-    return () => clearTimeout(timer)
-  }, [showAutoJoinScreen])
-
-  if (authLoading || !isAuthenticated) {
-    return (
-      <GameBackground>
-        <PageCornerLogos />
-        <JoinLoadingScreen title="MEMUAT..." subtitle="MEMERIKSA AKUN" />
-      </GameBackground>
-    )
-  }
-
-  if (showAutoJoinScreen && isFromUrlDirect && isAuthenticated) {
-    return (
-      <GameBackground>
-        <PageCornerLogos />
-        <JoinLoadingScreen title="BERGABUNG..." subtitle={`SELAMAT DATANG, ${displayName.toUpperCase()}`} />
-      </GameBackground>
-    )
   }
 
   return (
     <GameBackground>
       <PageCornerLogos />
-
       <div className={`relative z-10 container mx-auto px-4 py-2 sm:py-4 ${pageCornerLogoContentPadding}`}>
         <div className="max-w-md mx-auto mt-6 sm:-mt-10">
           <JoinCard
@@ -526,21 +302,24 @@ function JoinPageContent() {
             roomCodeError={roomCodeError}
             roomError={roomError}
             selectedAvatar={selectedAvatar}
-            profileAvatarUrl={userProfile?.avatar_url}
+            profileAvatarUrl={profile?.avatar_url}
             displayName={displayName}
             isJoining={isJoining}
             onRoomCodeChange={setRoomCode}
-            onPaste={handlePaste}
+            onPaste={(e) => {
+              const text = e.clipboardData.getData("text")
+              const match = text.match(/\b\d{6}\b/)
+              if (match) {
+                setRoomCode(match[0])
+                e.preventDefault()
+              }
+            }}
             onScan={() => setShowScanner(true)}
-            onAvatarSelect={(a) => { setSelectedAvatar(a); setUserChangedAvatar(true) }}
+            onAvatarSelect={(avatar) => { setHasPickedAvatar(true); setSelectedAvatar(avatar) }}
             onJoin={() => handleJoinRoom()}
           />
         </div>
       </div>
-
-      {showAccessDeniedAlert && (
-        <AccessDeniedModal onClose={() => { setShowAccessDeniedAlert(false); router.replace('/') }} />
-      )}
 
       {showScanner && (
         <QRScanner
@@ -556,7 +335,7 @@ export default function JoinPage() {
   return (
     <Suspense fallback={
       <GameBackground>
-        <JoinLoadingScreen title="MEMUAT..." subtitle="MENYIAPKAN HALAMAN GABUNG" />
+        <PageCornerLogos />
       </GameBackground>
     }>
       <JoinPageContent />
@@ -565,22 +344,17 @@ export default function JoinPage() {
 }
 ```
 
-Kode komponen `JoinCard`, `JoinLoadingScreen`, `AccessDeniedModal` ada di sub-halaman masing-masing — tidak diduplikasi di sini agar tetap fokus.
-
 ---
 
 ## 6. Verifikasi Visual — Sudah Benar Belum?
 
 <Callout title="✅ Visual Checkpoint — wajib cocok sebelum lanjut">
-Pastikan tampilan di browser kamu **sama persis** dengan gambar di Bagian 1 sebelum lanjut ke Waiting:
-
 - [ ] Background pixel ungu-biru + logo pojok terlihat
 - [ ] Kartu tengah bertuliskan **GABUNG RUANG**
-- [ ] Ada nama + avatar kamu di atas
+- [ ] Ada nama + avatar kamu di atas (terisi otomatis dari akun yang login)
 - [ ] Input 6 digit di tengah, tombol **SCAN** di kanan
 - [ ] Tombol hijau **GABUNG RUANG** di bawah (disabled kalau kode kosong)
 - [ ] Coba kode salah → box merah muncul (berarti validasi jalan)
 </Callout>
 
-Kalau semua checklist centang, lanjut ke [Player Waiting](/docs/frontend/player/waiting) — halaman setelah Player berhasil masuk.
-
+Lanjut ke [Player Waiting](/docs/frontend/player/waiting) — halaman setelah Player berhasil masuk.

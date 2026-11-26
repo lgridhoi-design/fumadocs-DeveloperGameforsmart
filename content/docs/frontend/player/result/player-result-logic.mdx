@@ -3,14 +3,13 @@ title: "PlayerResultLogic"
 description: "Perhitungan poin dan ranking."
 ---
 
-Berikut kode lengkap komponen ini dari proyek Memory Game — salin apa adanya ke jalur yang sama di proyek Anda.
+Berikut kode lengkap komponen ini dari proyek `Memory-Game` — salin apa adanya ke jalur yang sama di proyek Anda.
 
 #### app/player/[roomCode]/result/components/player-result-logic.ts
 
 ```ts
 "use client"
 
-import { sessionManager } from "@/lib/supabase-session-manager"
 import { getRandomAvatar } from "@/lib/avatar-utils"
 import { sortPlayersForLeaderboard } from "@/lib/player-quiz-progress"
 import type { Player, Room, PlayerRanking } from "./types"
@@ -73,42 +72,12 @@ export async function resolvePlayerForResult(
     }
   }
 
-  if (!player) {
-    const storedSessionId = sessionManager.getSessionIdFromStorage()
-    if (storedSessionId) {
+  if (!player && typeof window !== 'undefined') {
+    const playerData = localStorage.getItem("currentPlayer")
+    if (playerData) {
       try {
-        const sessionData = await sessionManager.getSessionData(storedSessionId)
-        if (sessionData && sessionData.user_type === 'player') {
-          player = sessionData.user_data as Player
-
-          if (typeof window !== 'undefined') {
-            try {
-              const raw = localStorage.getItem('currentPlayer')
-              if (raw) {
-                const cp = JSON.parse(raw)
-                if (cp && cp.id && cp.id === player?.id) {
-                  player = {
-                    ...player,
-                    nickname: player?.nickname || cp.nickname,
-                    avatar: player?.avatar || cp.avatar,
-                  }
-                }
-              }
-            } catch {
-              // ignore
-            }
-          }
-        }
-      } catch (error) {
-        console.warn("Error getting session data:", error)
-      }
-    }
-
-    if (!player && typeof window !== 'undefined') {
-      const playerData = localStorage.getItem("currentPlayer")
-      if (playerData) {
         player = JSON.parse(playerData)
-      }
+      } catch {}
     }
   }
 

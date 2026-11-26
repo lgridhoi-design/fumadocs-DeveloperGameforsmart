@@ -11,15 +11,14 @@ description: "Kode lengkap frontend halaman leaderboard host aplikasi Memory Gam
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { roomManager } from "@/lib/room-manager"
-import { sessionManager } from "@/lib/supabase-session-manager"
-import { resolveGameSessionId, STATS_BASE_URL } from "@/lib/game-session"
+import { openPlayerStatistics } from "@/lib/player-stats"
 
 import { PageCornerLogos } from "@/components/layout/page-corner-logos"
 import { PageTitle } from '@/components/layout/page-title'
 import { sortPlayersForLeaderboard } from "@/lib/player-quiz-progress"
 import { GameBackground } from "@/components/layout/game-background"
 import { LeaderboardLoadingScreen, LeaderboardSimpleScreen } from "./components/leaderboard-screens"
-import { FloatingActionButtons } from "./components/floating-action-buttons"
+import { FloatingActionButtons } from "@/components/layout/floating-action-buttons"
 import { MobileLeaderboard } from "./components/mobile-leaderboard"
 import { DesktopLeaderboard } from "./components/desktop-leaderboard"
 import type { LeaderboardRoom } from "./components/types"
@@ -41,103 +40,20 @@ function LeaderboardHostPageContent() {
   const [sessionId, setSessionId] = useState<string | null>(null)
 
   useEffect(() => {
-    const verifyHostAccess = async () => {
-      if (!roomCodeFromQuery) {
-        const loadFromSession = async () => {
-          try {
-            const sessionIdStored = sessionManager.getSessionIdFromStorage()
-            if (sessionIdStored) {
-              const sessionData = await sessionManager.getSessionData(sessionIdStored).catch(() => null)
-              if (sessionData && sessionData.user_type === 'host') {
-                const code = sessionData.user_data?.roomCode || sessionData.room_code
-                if (code) {
-                  setRoomCode(code)
-                  setResolvingCode(false)
-                  return
-                }
-              }
-            }
-          } catch { }
-
-          try {
-            const hostData = localStorage.getItem("currentHost")
-            if (hostData) {
-              const parsed = JSON.parse(hostData)
-              if (parsed?.roomCode) {
-                setRoomCode(parsed.roomCode)
-                setResolvingCode(false)
-                return
-              }
-            }
-          } catch { }
-
-          setResolvingCode(false)
-          router.push("/")
-        }
-        loadFromSession()
-        return
-      }
-
-      let verified = false
-
+    let code = roomCodeFromQuery
+    if (!code && typeof window !== 'undefined') {
       try {
-        const storedSessionId = sessionManager.getSessionIdFromStorage()
-        if (storedSessionId) {
-          const sessionData = await sessionManager.getSessionData(storedSessionId).catch(() => null)
-          if (sessionData &&
-            sessionData.user_type === 'host' &&
-            (sessionData.user_data?.roomCode === roomCodeFromQuery || sessionData.room_code === roomCodeFromQuery)) {
-            verified = true
-          }
-        }
-
-        if (!verified && typeof window !== 'undefined') {
-          const hostData = localStorage.getItem("currentHost")
-          if (hostData) {
-            const parsed = JSON.parse(hostData)
-            if (parsed?.roomCode === roomCodeFromQuery) {
-              verified = true
-
-              try {
-                console.log("[Leaderboard] Looking for session with game_pin:", roomCodeFromQuery)
-                const resolvedSessionId = await resolveGameSessionId(roomCodeFromQuery)
-                if (resolvedSessionId) {
-                  setSessionId(resolvedSessionId)
-                  console.log("[Leaderboard] Resolved game session ID:", resolvedSessionId)
-                } else {
-                  console.warn("[Leaderboard] No session found for game_pin:", roomCodeFromQuery)
-                }
-              } catch (err) {
-                console.error("[Leaderboard] Supabase error:", err)
-              }
-            }
-          }
-        }
-
-        if (!verified) {
-          const urlParams = new URLSearchParams(window.location.search)
-          const urlHostId = urlParams.get("hostId")
-          const savedHostId = sessionStorage.getItem("currentHostId") || localStorage.getItem("currentHostId") || urlHostId
-
-          if (savedHostId && roomCodeFromQuery) {
-            console.log(`[Leaderboard] Auto-healing host session for ${roomCodeFromQuery} with hostId ${savedHostId}`)
-            verified = true
-          }
-        }
-      } catch (e) {
-        console.error("Verification error", e)
-      }
-
-      if (verified) {
-        setRoomCode(roomCodeFromQuery)
-        setResolvingCode(false)
-      } else {
-        console.warn(`[Leaderboard] Access denied for room ${roomCodeFromQuery}`)
-        router.push("/")
-      }
+        const hostData = localStorage.getItem("currentHost")
+        if (hostData) code = JSON.parse(hostData)?.roomCode
+      } catch {}
     }
-
-    verifyHostAccess()
+    if (code) {
+      setRoomCode(code)
+      setResolvingCode(false)
+    } else {
+      setResolvingCode(false)
+      router.push("/")
+    }
   }, [roomCodeFromQuery, router])
 
   useEffect(() => {
@@ -250,18 +166,6 @@ function LeaderboardHostPageContent() {
         return
       }
       try {
-        await sessionManager.createOrUpdateSession(
-          null,
-          'host',
-          {
-            id: resolvedHostId,
-            roomCode: newRoom.code,
-            quizId: resolvedQuizId,
-          },
-          newRoom.code
-        )
-      } catch { }
-      try {
         localStorage.setItem('hostId', resolvedHostId)
         localStorage.setItem('roomCode', newRoom.code)
         localStorage.setItem('quizId', resolvedQuizId)
@@ -280,23 +184,11 @@ function LeaderboardHostPageContent() {
   }
 
   const openStatistics = async () => {
-    console.log("[Stats] Current roomCode:", roomCode)
-
     if (!roomCode) {
       alert('Kode room tidak tersedia')
       return
     }
-
-    const gameSessionId = await resolveGameSessionId(roomCode)
-
-    if (gameSessionId) {
-      console.log("[Stats] ✅ Found game session ID:", gameSessionId)
-      setSessionId(gameSessionId)
-      window.open(`${STATS_BASE_URL}/${gameSessionId}`, '_blank')
-    } else {
-      console.error("[Stats] No session found for room:", roomCode)
-      alert(`Sesi tidak ditemukan untuk room ${roomCode}`)
-    }
+    await openPlayerStatistics(roomCode)
   }
 
   const restartDisabled = isRestarting || !resolvedHostId || !resolvedQuizId

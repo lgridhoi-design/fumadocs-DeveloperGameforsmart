@@ -37,7 +37,7 @@ const startHereCards = [
   {
     title: 'Deploy',
     description:
-      'Rilis ke Vercel: import repo, pasang env produksi, dan atur redirect OAuth.',
+      'Rilis ke Vercel: import repo, pasang env produksi, dan verifikasi alur permainan.',
     href: '/docs/deploy',
     icon: Server,
     color: 'text-emerald-400',
@@ -85,7 +85,7 @@ const moduleCards = [
   {
     title: 'Login & Autentikasi',
     description:
-      'Supabase Auth versi minimal — email/password dan Google OAuth, sekitar 150 baris kode.',
+      'Supabase Auth sederhana dengan Email/Username + Password, AuthContext, AuthGuard, dan register eksternal.',
     href: '/docs/login',
     icon: LogIn,
     cardBg: 'bg-[#272111]/80 hover:bg-[#342b16] border-yellow-900/40 hover:border-yellow-500/60',
@@ -123,8 +123,8 @@ export default function HomePage() {
 
         {/* Hero Description */}
         <p className="mt-5 max-w-2xl text-sm sm:text-base leading-relaxed text-fd-muted-foreground">
-          Panduan teknis membangun Memory Game GameForSmart — kuis multiplayer dengan mini
-          game memory card, multi-bahasa, dan PWA. Dari setup Next.js, frontend, database,
+          Panduan teknis membangun Memory Game GameForSmart — kuis multiplayer real-time
+          dengan mini game memory card. Dari setup Next.js, frontend, database,
           backend, autentikasi, sampai deployment.
         </p>
 

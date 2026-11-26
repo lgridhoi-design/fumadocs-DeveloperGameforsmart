@@ -1,9 +1,9 @@
 ---
 title: "QuizLoad"
-description: "Muat soal kuis dari Supabase."
+description: "Muat soal kuis dari Supabase dengan normalisasi format jawaban & opsi."
 ---
 
-Berikut kode lengkap komponen ini dari proyek Memory Game — salin apa adanya ke jalur yang sama di proyek Anda.
+Berikut kode lengkap komponen ini dari proyek `Memory-Game` — salin apa adanya ke jalur yang sama di proyek Anda.
 
 #### app/player/[roomCode]/quiz/components/quiz-load.ts
 
@@ -91,13 +91,23 @@ export async function loadQuizQuestions(
 
       // Map dari format DB ke format internal (correct ikut dibawa untuk evaluasi lokal)
       quizQuestions = rawQuestions.map((q: any, index: number) => {
-        const options: (string | { text: string; image?: string })[] = (q.options || []).map((opt: any) => {
-          if (opt.image && opt.answer && opt.answer !== '.') {
-            return { text: String(opt.answer), image: String(opt.image) }
-          } else if (opt.image && (!opt.answer || opt.answer === '.')) {
+        const rawOptions = Array.isArray(q.answers)
+          ? q.answers
+          : Array.isArray(q.options)
+          ? q.options
+          : Array.isArray(q.choices)
+          ? q.choices
+          : []
+
+        const options: (string | { text: string; image?: string })[] = rawOptions.map((opt: any) => {
+          if (typeof opt === 'string') return opt
+          const textVal = String(opt?.answer ?? opt?.text ?? opt?.value ?? opt?.label ?? '')
+          if (opt?.image && textVal && textVal !== '.') {
+            return { text: textVal, image: String(opt.image) }
+          } else if (opt?.image && (!textVal || textVal === '.')) {
             return { text: '', image: String(opt.image) }
           }
-          return String(opt.answer ?? '')
+          return textVal
         }).filter((o: any) => typeof o !== 'string' || o !== '')
 
         return {

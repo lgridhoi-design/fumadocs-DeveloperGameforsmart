@@ -15,7 +15,6 @@ import { useRoom } from "@/hooks/use-room"
 import { roomManager } from "@/lib/room-manager"
 import { getTimerDisplayText } from "@/lib/timer-utils"
 import { useSynchronizedTimer } from "@/hooks/use-synchronized-timer"
-import { sessionManager } from "@/lib/supabase-session-manager"
 import { supabaseRoomManager } from "@/lib/supabase-room-manager"
 // quizApi tidak lagi digunakan langsung untuk fetch soal saat game berlangsung
 // Soal dimuat langsung dari tabel sessions (Supabase B) dengan fallback game_sessions (Supabase A)
@@ -96,36 +95,20 @@ export default function QuizPage({ params, searchParams }: QuizPageProps) {
     }
   }, [zoomedImage])
 
-  // Load player data from session manager
+  // Load player data from localStorage
   useEffect(() => {
-    const loadPlayerData = async () => {
-      try {
-        const sessionId = sessionManager.getSessionIdFromStorage()
-        if (sessionId) {
-          const sessionData = await sessionManager.getSessionData(sessionId)
-          if (sessionData && sessionData.user_type === 'player') {
-            setPlayerId(sessionData.user_data.id)
-            setPlayerData(sessionData.user_data)
-
-          }
+    if (typeof window !== 'undefined') {
+      const player = localStorage.getItem("currentPlayer")
+      if (player) {
+        try {
+          const playerInfo = JSON.parse(player)
+          setPlayerId(playerInfo.id)
+          setPlayerData(playerInfo)
+        } catch (error) {
+          console.error("[Quiz] ❌ Error loading player data:", error)
         }
-
-        // Fallback to localStorage if session not found
-        if (!playerId && typeof window !== 'undefined') {
-          const player = localStorage.getItem("currentPlayer")
-          if (player) {
-            const playerInfo = JSON.parse(player)
-            setPlayerId(playerInfo.id)
-            setPlayerData(playerInfo)
-
-          }
-        }
-      } catch (error) {
-        console.error("[Quiz] ❌ Error loading player data:", error)
       }
     }
-
-    loadPlayerData()
   }, [])
 
   // 🔒 PROTECTION: kembali ke memory jika belum selesai
@@ -452,9 +435,9 @@ export default function QuizPage({ params, searchParams }: QuizPageProps) {
       const questionCount = room.settings.questionCount
       const defaultTitle = room.quizTitle || 'Quiz'
 
-const { questions: quizQuestions } = await loadQuizQuestions(
-          params.roomCode, quizId, questionCount, defaultTitle
-        )
+      const { questions: quizQuestions } = await loadQuizQuestions(
+        params.roomCode, quizId, questionCount, defaultTitle
+      )
 
       setGameStarted(true)
 
@@ -611,23 +594,23 @@ const { questions: quizQuestions } = await loadQuizQuestions(
     // addAnswer menghitung score kumulatif dari nilai correct fresh di DB (score = undefined).
     const submitPromise = isPlayersSupabaseConfigured() && playerId
       ? participantsApi.addAnswer(
-          params.roomCode,
-          playerId,
-          {
-            question_id: statsQuestionId,
-            answer_id: statsAnswerId,
-            is_correct: isCorrect,
-            points_earned: pointsEarned,
-          },
-          undefined,
-          currentQuestion + 1,
-          playerData?.nickname,
-          playerData?.avatar,
-          undefined
-        ).catch((err) => {
-          console.warn('[Quiz] ⚠️ Failed to save answer:', err)
-          return false
-        })
+        params.roomCode,
+        playerId,
+        {
+          question_id: statsQuestionId,
+          answer_id: statsAnswerId,
+          is_correct: isCorrect,
+          points_earned: pointsEarned,
+        },
+        undefined,
+        currentQuestion + 1,
+        playerData?.nickname,
+        playerData?.avatar,
+        undefined
+      ).catch((err) => {
+        console.warn('[Quiz] ⚠️ Failed to save answer:', err)
+        return false
+      })
       : Promise.resolve(false)
 
     // Simpan promise supaya bisa ditunggu sebelum redirect ke result/memory game
@@ -779,6 +762,7 @@ const { questions: quizQuestions } = await loadQuizQuestions(
             undefined,
             timeElapsedSeconds
           )
+          await roomManager.maybeFinishGameIfLastPlayer(params.roomCode, playerId)
           try {
             saveQuizLastResult(params.roomCode, playerId, latestQuestionsAnswered, timeElapsedSeconds)
           } catch {

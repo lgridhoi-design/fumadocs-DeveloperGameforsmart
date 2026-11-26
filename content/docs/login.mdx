@@ -1,163 +1,512 @@
 ---
 title: Login & Autentikasi
 icon: LogIn
-description: "Versi minimal & fungsional login dengan Supabase Auth — email/password dan Google OAuth, tanpa middleware atau context rumit."
+description: "Implementasi autentikasi Memory Game — Email atau Username + Password dengan Supabase Auth, AuthContext, AuthGuard, dan tautan registrasi eksternal."
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
 
 # Login & Autentikasi
 
-Bab ini berisi versi **minimal dan fungsional** login memakai **Supabase Auth** — cukup 2 cara (email/password dan Google OAuth), ~150 baris kode, UI polos tanpa komponen berat. Versi asli di proyek jauh lebih lengkap (AuthContext, middleware refresh token, sinkronisasi antar tab) — di sini sengaja disederhanakan agar langsung berfungsi.
+Bab ini mengikuti implementasi **autentikasi sederhana** di proyek `Memory-Game`:
+
+- **Login menggunakan Email atau Username + Password** langsung melalui `@supabase/supabase-js` (tanpa API route khusus, tanpa Google OAuth, dan tanpa reCAPTCHA).
+- **Registrasi akun** diarahkan ke halaman eksternal GameForSmart (`https://app.gameforsmart.com/register`) pada tab baru.
+- **Beranda (`/`) tetap terbuka** untuk semua pengunjung, sedangkan rute bermain & membuat room (`/select-quiz`, `/quiz-settings`, `/join`) dilindungi oleh `AuthGuard`.
+
+---
 
 ## 1. Client Supabase — `lib/supabase.ts`
 
-Client browser dipakai di halaman login dan callback. Cukup `createBrowserClient` dari `@supabase/ssr` dengan dua env yang sudah disiapkan di bab [Setup](/docs/setup):
+Client Supabase dibuat memakai `createClient` dari `@supabase/supabase-js` dengan nilai dari `.env.local` (gunakan placeholder saat setup, **jangan pernah menaruh token/key asli di kode atau dokumentasi**):
 
 ```ts
-import { createBrowserClient } from "@supabase/ssr"
+import { createClient } from "@supabase/supabase-js"
 
-export const supabase = createBrowserClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+export const isSupabaseConfigured = () => Boolean(supabaseUrl && supabaseAnonKey)
 ```
 
-## 2. Halaman Login — `app/login/page.tsx`
+---
 
-Satu file client component lengkap: form email/password + tombol Google. Setelah berhasil langsung `router.push('/')`. UI sengaja polos (elemen `<input>`/`<button>` biasa).
+## 2. State Autentikasi Global — `contexts/AuthContext.tsx`
+
+`AuthProvider` mendengarkan sesi aktif lewat `supabase.auth.getSession()` dan `onAuthStateChange()`, lalu mengambil data profil pengguna dari tabel `profiles` berdasarkan `auth_user_id`. Saat `logout()` dipanggil, sesi lokal dihapus beserta data `currentPlayer` dan `currentHost` di `localStorage`.
+
+#### contexts/AuthContext.tsx
 
 ```tsx
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import type { Session, User } from "@supabase/supabase-js"
 import { supabase } from "@/lib/supabase"
 
-export default function LoginPage() {
-  const router = useRouter()
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [message, setMessage] = useState<string | null>(null)
-
-  const loginWithPassword = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setMessage(null)
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-    if (error) {
-      setMessage(error.message)
-      return
-    }
-    if (data.session) router.push("/")
-  }
-
-  const loginWithGoogle = async () => {
-    setMessage(null)
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    })
-    if (error) setMessage(error.message)
-  }
-
-  return (
-    <div style={{ maxWidth: 360, margin: "80px auto", fontFamily: "sans-serif" }}>
-      <h1>Masuk</h1>
-
-      <form onSubmit={loginWithPassword} style={{ display: "grid", gap: 10 }}>
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          style={{ padding: 8 }}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={{ padding: 8 }}
-        />
-        {message && <p style={{ color: "red" }}>{message}</p>}
-        <button type="submit" style={{ padding: 10 }}>
-          Masuk dengan Email
-        </button>
-      </form>
-
-      <button
-        type="button"
-        onClick={loginWithGoogle}
-        style={{ padding: 10, marginTop: 10, width: "100%" }}
-      >
-        Masuk dengan Google
-      </button>
-    </div>
-  )
+export interface AuthProfile {
+  id: string
+  username: string
+  email: string
+  nickname?: string | null
+  fullname?: string | null
+  avatar_url?: string | null
+  auth_user_id: string
 }
-```
 
-## 3. Callback OAuth — `app/auth/callback/page.tsx`
+interface AuthContextType {
+  user: User | null
+  profile: AuthProfile | null
+  loading: boolean
+  logout: () => Promise<void>
+}
 
-Setelah Google, Supabase mengarahkan kembali ke `/auth/callback`. Halaman ini membaca `origin` yang kita kirim, memastikan sesi terbentuk, lalu redirect balik.
+const AuthContext = createContext<AuthContextType | null>(null)
 
-```tsx
-"use client"
-
-import { useEffect, Suspense } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
-import { supabase } from "@/lib/supabase"
-
-function CallbackContent() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<AuthProfile | null>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const handle = async () => {
-      const { data } = await supabase.auth.getSession()
+    let mounted = true
 
-      if (data.session) {
-        // Kembali ke halaman asal bila dikirim lewat redirectTo (?redirect=...)
-        const redirect = searchParams.get("redirect")
-        router.replace(redirect || "/")
+    const syncSession = async (session: Session | null) => {
+      const authUser = session?.user ?? null
+      if (!mounted) return
+      setUser(authUser)
+
+      if (authUser) {
+        try {
+          const { data } = await supabase
+            .from("profiles")
+            .select("id, username, email, nickname, fullname, avatar_url, auth_user_id")
+            .eq("auth_user_id", authUser.id)
+            .maybeSingle()
+          if (mounted) setProfile((data as AuthProfile | null) ?? null)
+        } catch {
+          if (mounted) setProfile(null)
+        }
       } else {
-        router.replace("/login")
+        setProfile(null)
       }
+
+      if (mounted) setLoading(false)
     }
-    handle()
-  }, [router, searchParams])
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => syncSession(data.session))
+      .catch(() => {
+        if (mounted) setLoading(false)
+      })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      void syncSession(session)
+    })
+
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  const logout = async () => {
+    try {
+      await supabase.auth.signOut({ scope: "local" })
+    } finally {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("currentPlayer")
+        localStorage.removeItem("currentHost")
+      }
+      setUser(null)
+      setProfile(null)
+      setLoading(false)
+    }
+  }
 
   return (
-    <div style={{ fontFamily: "sans-serif", textAlign: "center", marginTop: 80 }}>
-      <p>Memproses login...</p>
-    </div>
+    <AuthContext.Provider value={{ user, profile, loading, logout }}>
+      {children}
+    </AuthContext.Provider>
   )
 }
 
-export default function AuthCallback() {
+export function useAuth() {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error("useAuth must be used within an AuthProvider")
+  return ctx
+}
+```
+
+---
+
+## 3. Proteksi Rute — `components/auth/auth-guard.tsx`
+
+`AuthGuard` memeriksa apakah pengguna mengakses rute terproteksi (`/select-quiz`, `/quiz-settings`, `/join`):
+- Belum login di rute terproteksi → redirect ke `/login?redirect=<path+query>`.
+- Sudah login tapi membuka `/login` → redirect ke parameter `redirect` atau `/`.
+- Fungsi `sanitizeRedirectPath()` mencegah open-redirect ke URL eksternal.
+
+#### components/auth/auth-guard.tsx
+
+```tsx
+"use client"
+
+import { useEffect, type ReactNode } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { useAuth } from "@/contexts/AuthContext"
+import { GameBackground } from "@/components/layout/game-background"
+
+const PROTECTED_PREFIXES = ["/select-quiz", "/quiz-settings", "/join"]
+
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  )
+}
+
+export function sanitizeRedirectPath(target: string | null): string {
+  if (!target || !target.startsWith("/") || target.startsWith("//")) return "/"
+  return target
+}
+
+export function AuthGuard({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+  const router = useRouter()
+  const pathname = usePathname() || "/"
+  const protectedRoute = isProtectedPath(pathname)
+
+  useEffect(() => {
+    if (loading) return
+
+    if (!user && protectedRoute) {
+      const search = typeof window !== "undefined" ? window.location.search : ""
+      const target = sanitizeRedirectPath(`${pathname}${search}`)
+      router.replace(`/login?redirect=${encodeURIComponent(target)}`)
+      return
+    }
+
+    if (user && pathname === "/login") {
+      const rawRedirect =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("redirect")
+          : null
+      router.replace(sanitizeRedirectPath(rawRedirect))
+    }
+  }, [loading, user, protectedRoute, pathname, router])
+
+  const shouldBlock =
+    (loading && (protectedRoute || pathname === "/login")) ||
+    (!loading && !user && protectedRoute) ||
+    (!loading && !!user && pathname === "/login")
+
+  if (shouldBlock) {
+    return (
+      <GameBackground>
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4">
+          <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin" />
+          <p className="text-white text-sm font-bold pixel-font">MEMUAT...</p>
+        </div>
+      </GameBackground>
+    )
+  }
+
+  return <>{children}</>
+}
+```
+
+---
+
+## 4. Pemasangan Provider di Root Layout — `app/layout.tsx`
+
+Bungkus aplikasi dengan `AuthProvider` dan `AuthGuard` sekali di `app/layout.tsx`:
+
+#### app/layout.tsx
+
+```tsx
+import type { Metadata } from 'next'
+import { GeistSans } from 'geist/font/sans'
+import { GeistMono } from 'geist/font/mono'
+import './globals.css'
+import { PageTransition } from '@/components/layout/page-transition'
+import { AuthProvider } from '@/contexts/AuthContext'
+import { AuthGuard } from '@/components/auth/auth-guard'
+
+export const viewport = {
+  themeColor: '#1a1a2e',
+}
+
+export const metadata: Metadata = {
+  title: 'Memory Quiz',
+  description: 'TEST YOUR MEMORY!',
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
   return (
-    <Suspense>
-      <CallbackContent />
+    <html lang="id">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+      </head>
+      <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable} antialiased`}>
+        <AuthProvider>
+          <AuthGuard>
+            <PageTransition>
+              {children}
+            </PageTransition>
+          </AuthGuard>
+        </AuthProvider>
+      </body>
+    </html>
+  )
+}
+```
+
+---
+
+## 5. Halaman Login (Email / Username + Password) — `app/login/page.tsx`
+
+Helper `signInWithIdentifier()` memeriksa apakah input mengandung `@`:
+- Jika mengandung `@` → langsung memanggil `supabase.auth.signInWithPassword({ email, password })`.
+- Jika berupa username → mencari `email` di tabel `profiles` terlebih dahulu (`eq("username", ...)`), lalu memanggil `signInWithPassword`.
+
+#### app/login/page.tsx
+
+```tsx
+"use client"
+
+import { Suspense, useState } from "react"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Eye, EyeOff, Lock, User } from "lucide-react"
+import { supabase } from "@/lib/supabase"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { GameBackground } from "@/components/layout/game-background"
+import { PageCornerLogos, pageCornerLogoContentPadding } from "@/components/layout/page-corner-logos"
+import { sanitizeRedirectPath } from "@/components/auth/auth-guard"
+
+/** Resolve username → email via profiles table, then sign in */
+async function signInWithIdentifier(identifier: string, password: string) {
+  const isEmail = identifier.includes("@")
+
+  if (isEmail) {
+    return supabase.auth.signInWithPassword({ email: identifier.trim(), password })
+  }
+
+  // Username → lookup email from profiles
+  const { data: profile, error: lookupError } = await supabase
+    .from("profiles")
+    .select("email")
+    .eq("username", identifier.trim())
+    .maybeSingle()
+
+  if (lookupError || !profile?.email) {
+    return { data: { user: null, session: null }, error: { message: "Username tidak ditemukan." } }
+  }
+
+  return supabase.auth.signInWithPassword({ email: profile.email, password })
+}
+
+function LoginFormContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const [identifier, setIdentifier] = useState("")
+  const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState("")
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError("")
+
+    const clean = identifier.trim()
+    if (!clean) { setError("Email atau username wajib diisi"); return }
+    if (!password) { setError("Password wajib diisi"); return }
+
+    // Basic email validation only if it looks like an email
+    if (clean.includes("@") && !/\S+@\S+\.\S+/.test(clean)) {
+      setError("Format email tidak valid"); return
+    }
+
+    setIsLoading(true)
+    try {
+      const { data, error: authError } = await signInWithIdentifier(clean, password)
+
+      if (authError || !data.user) {
+        const msg = authError?.message || ""
+        setError(
+          /invalid login credentials/i.test(msg) ? "Email/username atau password salah!" :
+          /username tidak ditemukan/i.test(msg) ? msg :
+          msg || "Login gagal. Silakan coba lagi."
+        )
+        return
+      }
+
+      router.replace(sanitizeRedirectPath(searchParams.get("redirect")))
+    } catch {
+      setError("Terjadi kesalahan. Silakan coba lagi.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  return (
+    <GameBackground>
+      <PageCornerLogos zIndex="z-50" />
+      <div className={`min-h-screen container mx-auto px-4 py-6 flex flex-col justify-center ${pageCornerLogoContentPadding}`}>
+        <div className="max-w-md mx-auto w-full">
+          <div className="relative pixel-button-container">
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg transform rotate-1 pixel-button-shadow" />
+            <div className="relative bg-gradient-to-br from-blue-500 to-purple-500 rounded-lg border-4 border-black shadow-2xl p-6 sm:p-8">
+
+              <h1 className="text-center text-white text-xl sm:text-2xl font-bold mb-6 drop-shadow-[2px_2px_0px_rgba(0,0,0,0.5)] pixel-font">
+                LOGIN
+              </h1>
+
+              {error && (
+                <div className="mb-5 bg-gradient-to-r from-[#e1234a] to-[#b01633] border-2 border-black px-4 py-3 rounded-xl text-center shadow-[3px_3px_0px_rgba(0,0,0,1)]">
+                  <p className="text-white text-[11px] sm:text-xs font-bold leading-relaxed pixel-font uppercase">
+                    {error}
+                  </p>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {/* Email or Username */}
+                <div>
+                  <label className="block text-white text-[10px] pixel-font font-bold mb-1.5 ml-0.5 uppercase tracking-widest opacity-80">
+                    Email / Username
+                  </label>
+                  <div className="relative">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-green-500 border border-black rounded flex items-center justify-center">
+                      <User className="h-3.5 w-3.5 text-white" />
+                    </div>
+                    <Input
+                      type="text"
+                      name="identifier"
+                      autoComplete="username"
+                      placeholder="Email atau username"
+                      value={identifier}
+                      onChange={(e) => { setIdentifier(e.target.value); if (error) setError("") }}
+                      className="pl-12 h-11 sm:h-12 bg-white border-2 border-black rounded-none shadow-lg font-mono text-sm sm:text-base text-black placeholder:text-gray-400 focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+
+                {/* Password */}
+                <div>
+                  <label className="block text-white text-[10px] pixel-font font-bold mb-1.5 ml-0.5 uppercase tracking-widest opacity-80">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-red-500 border border-black rounded flex items-center justify-center">
+                      <Lock className="h-3.5 w-3.5 text-white" />
+                    </div>
+                    <Input
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      autoComplete="current-password"
+                      placeholder="Password"
+                      value={password}
+                      onChange={(e) => { setPassword(e.target.value); if (error) setError("") }}
+                      className="pl-12 pr-11 h-11 sm:h-12 bg-white border-2 border-black rounded-none shadow-lg font-mono text-sm sm:text-base text-black placeholder:text-gray-400 focus:border-blue-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-black"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Submit */}
+                <div className="pt-2">
+                  <div className="relative pixel-button-container">
+                    <div className="absolute inset-0 bg-gradient-to-br from-green-600 to-emerald-600 rounded-lg transform rotate-1 pixel-button-shadow" />
+                    <Button
+                      type="submit"
+                      disabled={isLoading}
+                      className="relative w-full h-12 sm:h-14 bg-gradient-to-br from-green-500 to-emerald-500 border-2 sm:border-4 border-black rounded-lg shadow-2xl font-bold text-white pixel-button-host hover:scale-105 transition-all duration-300 disabled:opacity-50"
+                    >
+                      <span className="text-sm sm:text-base font-bold pixel-font">
+                        {isLoading ? "MEMPROSES..." : "MASUK"}
+                      </span>
+                    </Button>
+                  </div>
+                </div>
+              </form>
+
+              {/* Divider */}
+              <div className="relative my-5">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-white/30" />
+                </div>
+                <div className="relative flex justify-center">
+                  <span className="bg-blue-500 px-3 text-white/70 text-[10px] pixel-font">BELUM PUNYA AKUN?</span>
+                </div>
+              </div>
+
+              <a
+                href="https://app.gameforsmart.com/register"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center w-full h-11 sm:h-12 bg-white/10 hover:bg-white/20 border-2 border-white/40 hover:border-white/70 rounded-lg text-white text-xs font-bold pixel-font tracking-widest transition-all duration-200"
+              >
+                DAFTAR SEKARANG →
+              </a>
+
+              <div className="text-center pt-4">
+                <Link href="/" className="text-white/60 hover:text-white text-[10px] pixel-font underline underline-offset-2 transition-colors">
+                  ← Kembali ke Beranda
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </GameBackground>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <GameBackground>
+          <div className="min-h-screen flex items-center justify-center">
+            <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin" />
+          </div>
+        </GameBackground>
+      }
+    >
+      <LoginFormContent />
     </Suspense>
   )
 }
 ```
 
-> Catatan: versi asli menyimpan `pendingRedirect` di `sessionStorage` agar user yang mau join room (`/join?room=...`) tetap diarahkan ke room setelah login. Jika kamu butuh itu nanti, tambahkan param `redirect` dan `room` ke URL callback, simpan ke `sessionStorage`, lalu baca kembali setelah sesi jadi.
+---
 
-## 4. Setup Supabase (wajib untuk Google OAuth)
+## 6. Setup Supabase Auth
 
-Tabel `profiles` sudah dibuat otomatis oleh trigger saat signup (skrip `26_create_users_profile_table.sql` sudah dijalankan di bab [Setup](/docs/setup)). Yang tersisa di dashboard:
+Agar login Email/Username berfungsi pada project Supabase kamu:
 
-1. **Supabase Dashboard → Authentication → Providers → Google** → Enable, lalu isi **Client ID** dan **Client Secret** dari [Google Cloud Console](https://console.developers.google.com/) (buat **OAuth 2.0 Client ID** tipe *Web application*).
-2. Tambahkan **redirect URL** di Google Cloud Console:
-   - Development: `http://localhost:3000/auth/v1/callback`
-   - `http://localhost:3000/auth/callback` (untuk callback kita sendiri)
+1. **Supabase Dashboard → Authentication → Providers → Email**: pastikan aktif.
+2. **Supabase Dashboard → Authentication → Settings → Captcha protection**: pastikan nonaktif jika menggunakan form sederhana tanpa token reCAPTCHA.
+3. Pastikan tabel `profiles` tersedia (memiliki kolom `id`, `auth_user_id`, `username`, `email`, `nickname`, `fullname`, `avatar_url`) dan dapat dibaca `username` → `email`-nya untuk login menggunakan username.
 
-Login email/password berfungsi begitu tabel `profiles` dan `auth` tersedia tanpa konfigurasi tambahan — user cukup dibuat lewat halaman signup Supabase (mis. `https://<project>.supabase.co/auth/v1/signup` atau dashboard).
+<Callout type="info">
+Pengguna baru yang belum memiliki akun diarahkan ke `https://app.gameforsmart.com/register` tanpa membuat form register terpisah di Memory Game.
+</Callout>

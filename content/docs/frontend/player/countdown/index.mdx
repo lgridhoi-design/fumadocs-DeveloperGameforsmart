@@ -8,16 +8,12 @@ description: "Kode lengkap halaman Countdown untuk pemain pada aplikasi Memory G
 ```tsx
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent } from "@/components/ui/card"
 import { useRoom } from "@/hooks/use-room"
 import { CountdownTimer } from "@/components/game/countdown-timer"
-import { sessionManager } from "@/lib/supabase-session-manager"
 import { initQuizProgressForSession, memoryChallengePath } from "@/lib/quiz-memory-flow"
 import { roomManager } from "@/lib/room-manager"
-import { useFullscreenManager } from "@/hooks/use-fullscreen"
-import { FullscreenPrompt } from "@/components/guards/fullscreen-prompt"
 
 interface CountdownPageProps {
   params: { roomCode: string }
@@ -27,109 +23,96 @@ interface CountdownPageProps {
 export default function CountdownPage({ params, searchParams }: CountdownPageProps) {
   const router = useRouter()
   const { room, loading } = useRoom(params.roomCode)
-  const { isMobile, requestFullscreen } = useFullscreenManager()
 
   const [playerId, setPlayerId] = useState<string | null>(null)
-  const [hostId, setHostId] = useState<string | null>(null)
   const [isHost, setIsHost] = useState(false)
-  const [showFullscreenPrompt, setShowFullscreenPrompt] = useState(false)
+  const hasRedirectedRef = useRef(false)
+  // Beri grace period 4 detik sebelum redirect — room butuh waktu sync dari DB
+  const [graceExpired, setGraceExpired] = useState(false)
 
   useEffect(() => {
-    const loadPlayerData = async () => {
-      try {
-        const sessionId = sessionManager.getSessionIdFromStorage()
-        if (sessionId) {
-          const sessionData = await sessionManager.getSessionData(sessionId)
-          if (sessionData) {
-            setPlayerId(sessionData.user_data.id)
-            if (sessionData.user_type === 'host') setHostId(sessionData.user_data.hostId)
-          }
-        }
-        if (typeof window !== 'undefined') {
-          const player = localStorage.getItem("currentPlayer")
-          if (player) setPlayerId(JSON.parse(player).id)
-        }
-      } catch (error) {
-        console.error("[Countdown] Error loading player data:", error)
-      }
+    const t = setTimeout(() => setGraceExpired(true), 4000)
+    return () => clearTimeout(t)
+  }, [])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const player = localStorage.getItem("currentPlayer")
+      if (player) setPlayerId(JSON.parse(player).id)
     }
-    loadPlayerData()
   }, [])
 
   useEffect(() => {
     if (room && playerId) {
-      if (room.hostId && hostId && room.hostId === hostId) {
-        setIsHost(true)
-      } else {
-        setIsHost(room.players.some((p) => p.id === playerId && p.isHost))
-      }
+      setIsHost(room.players.some((p) => p.id === playerId && p.isHost))
     }
-  }, [room, playerId, hostId])
+  }, [room, playerId])
 
+  // Hanya redirect jika grace period sudah habis DAN room benar-benar tidak ada / bukan countdown
   useEffect(() => {
-    if (!loading && (!room || !room.gameStarted)) router.push("/")
-  }, [room, loading])
+    if (!loading && graceExpired) {
+      const isValidCountdown = room && (
+        room.status === "countdown" ||
+        room.gameStarted ||
+        !!room.countdownStartTime
+      )
+      if (!isValidCountdown) router.push("/")
+    }
+  }, [room, loading, graceExpired, router])
 
-  const redirectToGame = () => {
+  const redirectToGame = useCallback(async () => {
+    if (hasRedirectedRef.current) return
+    hasRedirectedRef.current = true
     const isTryOut = searchParams.mode === 'tryout'
     if (isHost && !isTryOut) {
-      const savedHostId = sessionStorage.getItem("currentHostId") || localStorage.getItem("currentHostId") || ""
-      void roomManager.startGame(params.roomCode, savedHostId).catch(() => {
-        void roomManager.updateGameStatus(params.roomCode, 'quiz')
-      })
+      void roomManager.updateGameStatus(params.roomCode, 'quiz').catch(() => {})
       router.replace(`/host/${params.roomCode}/monitor`)
     } else {
-      if (isHost && isTryOut) {
-        const savedHostId = sessionStorage.getItem("currentHostId") || localStorage.getItem("currentHostId") || ""
-        void roomManager.startGame(params.roomCode, savedHostId).catch(() => {
-          void roomManager.updateGameStatus(params.roomCode, 'quiz')
-        })
-      }
-      initQuizProgressForSession(params.roomCode)
+      if (isTryOut) await roomManager.startGame(params.roomCode, "").catch(() => {})
+      initQuizProgressForSession(params.roomCode, room?.startedAt ? `${params.roomCode}:${room.startedAt}` : undefined)
       router.replace(memoryChallengePath(params.roomCode))
     }
-  }
+  }, [isHost, params.roomCode, room?.startedAt, router, searchParams.mode])
 
-  const handleCountdownComplete = () => {
-    if (!isHost && isMobile && !document.fullscreenElement) {
-      setShowFullscreenPrompt(true)
-      return
-    }
-    redirectToGame()
-  }
-
-  const handleFullscreenTap = async () => {
-    await requestFullscreen()
-    redirectToGame()
-  }
-
-  if (loading) {
+  if (loading && !room) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-background via-card to-muted flex items-center justify-center">
-        <Card className="max-w-md mx-auto text-center">
-          <CardContent className="py-8"><div className="text-lg">Memuat...</div></CardContent>
-        </Card>
+        <div className="text-center space-y-4">
+          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-muted-foreground">Memuat countdown...</p>
+        </div>
       </div>
     )
   }
 
-  if (!room || !room.gameStarted) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-background via-card to-muted flex items-center justify-center">
-        <Card className="max-w-md mx-auto text-center">
-          <CardContent className="py-8"><div className="text-lg">Sesi game tidak valid</div></CardContent>
-        </Card>
-      </div>
-    )
+  // Baca fallback dari localStorage (di-set oleh quiz-settings sebelum navigate)
+  const localCountdown = typeof window !== 'undefined'
+    ? (() => { try { return JSON.parse(localStorage.getItem(`countdown-${params.roomCode}`) || 'null') } catch { return null } })()
+    : null
+
+  const fallbackStartTime = localCountdown?.startTime || new Date().toISOString()
+  const fallbackDuration = localCountdown?.duration || 10
+
+  const countdownRoom = room ?? {
+    code: params.roomCode,
+    status: "countdown" as const,
+    countdownStartTime: fallbackStartTime,
+    countdownDuration: fallbackDuration,
   }
 
-  if (showFullscreenPrompt) return <FullscreenPrompt onFullscreen={handleFullscreenTap} />
-
-  if (room.status !== "countdown") {
-    redirectToGame()
-    return null
+  const displayRoom = {
+    ...countdownRoom,
+    countdownStartTime: countdownRoom.countdownStartTime || fallbackStartTime,
+    countdownDuration: countdownRoom.countdownDuration || fallbackDuration,
   }
 
-  return <CountdownTimer room={room} playerId={playerId || undefined} isHost={isHost} onCountdownComplete={handleCountdownComplete} />
+  return (
+    <CountdownTimer
+      room={displayRoom}
+      playerId={playerId || undefined}
+      isHost={isHost}
+      onCountdownComplete={redirectToGame}
+    />
+  )
 }
 ```

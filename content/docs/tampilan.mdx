@@ -1,7 +1,7 @@
 ---
 title: Tampilan Memory-Game
 icon: GalleryVertical
-description: Galeri 15 tampilan aplikasi Memory Game beserta penjelasan singkat cara memakainya — dari login, beranda, pilih kuis, lobby, gameplay, hingga hasil.
+description: Galeri tampilan aplikasi Memory Game beserta alur penggunaannya — dari beranda, login, pilih kuis, lobby, gameplay, hingga hasil.
 ---
 
 
@@ -9,7 +9,7 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 # Tampilan Memory-Game
 
-Tampilan aplikasi Memory Game. Setiap tampilan dijelaskan secara singkat: halaman ini untuk apa dan cara memakainya.
+Tampilan aplikasi Memory Game. Setiap layar dijelaskan secara singkat: halaman ini untuk apa, kapan diakses, dan bagaimana pengguna berinteraksi di dalamnya.
 
 <Callout type="info">
   Bab ini **tidak membahas kode**. Kalau yang kamu cari cara membangun tiap halaman,
@@ -25,42 +25,44 @@ Tampilan aplikasi Memory Game. Setiap tampilan dijelaskan secara singkat: halama
 
 ---
 
-## 1. Autentikasi
+## 1. Beranda & Autentikasi
 
-### Login
-
-![Tampilan halaman Login](/window/login.png)
-
-Layar pertama aplikasi, tempat masuk dengan akun.
-
-- Masuk memakai tombol **MASUK** (akun email atau Google).
-- Belum punya akun? Daftar dulu lewat tautan yang tersedia di halaman ini.
-- Setelah masuk, kamu diarahkan ke beranda.
-
-## 2. Beranda
-
-### Dashboard / Home
+### Dashboard / Home (`/`)
 
 ![Tampilan halaman beranda](/window/dashboard.png)
 
-Halaman utama setelah login, tempat semua permainan dimulai.
+Halaman utama aplikasi yang **bebas diakses tanpa harus login terlebih dahulu**.
 
-- **BUAT** → kamu menjadi host: pilih kuis, atur pengaturan, lalu buka room.
-- **GABUNG** → kamu menjadi player: masukkan kode room untuk ikut bermain.
+- Pojok kanan atas menampilkan tombol **LOGIN** (jika belum masuk) atau dropdown **ProfileMenu** (avatar, nama tampilan, email, dan tombol **KELUAR** jika sudah masuk).
+- **BUAT** → masuk sebagai host (`/select-quiz`). Jika belum login, otomatis diarahkan ke `/login?redirect=%2Fselect-quiz`.
+- **GABUNG** → masuk sebagai player (`/join`). Jika belum login, otomatis diarahkan ke `/login?redirect=%2Fjoin`.
+
+### Login (`/login`)
+
+![Tampilan halaman Login](/window/login.png)
+
+<Callout type="info">
+  Tangkapan layar di atas adalah referensi tampilan sebelumnya. Pada kode `Memory-Game` saat ini, form login disederhanakan hanya menggunakan **Email atau Username + Password** tanpa tombol Google OAuth.
+</Callout>
+
+Halaman autentikasi akun GameForSmart sebelum membuat atau bergabung ke room.
+
+- Isi **Email / Username** dan **Password**, lalu tekan **MASUK**.
+- Belum punya akun? Klik **DAFTAR SEKARANG →** yang membuka halaman registrasi GameForSmart (`https://app.gameforsmart.com/register`) di tab baru.
+- Setelah berhasil masuk, aplikasi langsung mengarahkan kembali ke halaman tujuan (`redirect`), atau ke Beranda (`/`).
 
 ---
 
-## 3. Host: Memilih Kuis
+## 2. Host: Memilih Kuis
 
 ### Pilih Kuis
 
 ![Tampilan halaman pilih kuis](/window/selectKuis.png)
 
-Daftar kuis yang siap dipakai host.
+Daftar kuis yang siap dipakai host (`AuthGuard` memastikan user sudah login).
 
 - Klik kartu kuis untuk melihat detailnya.
 - Cari dengan kotak pencarian atau filter kategori di bagian atas.
-- Kuis buatanmu sendiri muncul di daftar **Kuis Saya**.
 
 ### Detail Kuis
 
@@ -69,50 +71,49 @@ Daftar kuis yang siap dipakai host.
 Jendela pratinjau yang muncul saat kartu kuis diklik.
 
 - Menampilkan judul, deskripsi, jumlah soal, bahasa, dan kategori.
-- Tekan **HOST/TRYOUT** untuk lanjut ke pengaturan.
+- Tekan tombol bermain sebagai Host atau **TRYOUT** untuk lanjut ke pengaturan.
 
 ---
 
-## 4. Host: Pengaturan
+## 3. Host: Pengaturan
 
 ### Pengaturan Kuis
 
 ![Tampilan halaman pengaturan kuis](/window/kuisSetings.png)
 
-Menentukan aturan main kuis, lalu membuka room.
+Menentukan aturan main kuis, lalu membuka room (`AuthGuard` memastikan user sudah login).
 
-- Atur jumlah soal, jumlah memori, waktu per soal, dan tingkat kesulitan (MUDAH / SEDANG / SULIT).
-- Tekan **LANJUTKAN** — room langsung terbuka dan kamu dibawa ke lobby host.
+- Atur batas waktu, jumlah soal, dan tingkat kesulitan (**Mudah** / **Sedang** / **Sulit**).
+- Tekan **BUAT RUANG** (atau **MULAI LATIHAN** pada mode tryout) — room langsung terbuka dan kamu dibawa ke lobby host (atau langsung ke countdown untuk tryout).
 
 ---
 
-## 5. Player: Masuk ke Room
+## 4. Player: Masuk ke Room
 
 ### Gabung Room
 
 ![Tampilan halaman gabung room](/window/join.png)
 
-Tempat player masuk ke room permainan.
+Tempat player masuk ke room permainan (`AuthGuard` mewajibkan login terlebih dahulu).
 
-- Masukkan kode room (6 huruf) lalu tekan **GABUNG**.
-- Kalau sudah pernah masuk, identitas dan avatar terisi otomatis.
-- Kalau gagal, periksa kembali kodenya atau minta kode baru ke host.
+- Nama dan avatar default diambil otomatis dari profil login (`useAuth()`), dan avatar masih bisa diganti lewat pemilih avatar.
+- Masukkan kode room **6 digit** lalu tekan **GABUNG RUANG**.
+- Kalau gagal, periksa kembali kodenya atau pastikan game belum selesai.
 
 ### Scan QR
 
 <Callout type="info">
-  **Bagian ini belum punya screenshot.** Alur pemindaian tetap berjalan di aplikasi,
-  tapi belum ada tangkapan layar yang tersimpan.
+  **Bagian ini belum punya screenshot.** Alur pemindaian tetap berjalan di aplikasi lewat tombol **SCAN**, tapi belum ada tangkapan layar yang tersimpan.
 </Callout>
 
 Akses cepat masuk room tanpa mengetik kode.
 
 - Tekan **SCAN**, izinkan kamera, lalu arahkan ke QR yang tampil di layar host.
-- Kode room terisi otomatis, lanjutkan dengan GABUNG.
+- Kode room terisi otomatis dan langsung memproses bergabung.
 
 ---
 
-## 6. Host: Lobby
+## 5. Host: Lobby
 
 ### Lobby Host
 
@@ -120,13 +121,13 @@ Akses cepat masuk room tanpa mengetik kode.
 
 Ruang menunggu sebelum permainan dimulai.
 
-- Bagikan kode room ke player lewat **SALIN** (salin kode) atau **BAGIKAN** (bagikan link room).
-- Player yang masuk muncul di daftar.
+- Bagikan kode room ke player lewat tombol salin kode/link atau QR modal fullscreen.
+- Player yang masuk muncul real-time di daftar.
 - Tekan **MULAI** saat sudah ada pemain — semua perangkat masuk ke countdown.
 
 ---
 
-## 7. Player: Ruang Tunggu
+## 6. Player: Ruang Tunggu
 
 ### Ruang Tunggu Player
 
@@ -135,67 +136,63 @@ Ruang menunggu sebelum permainan dimulai.
 Halaman setelah player berhasil masuk room.
 
 - Lihat daftar pemain yang sudah bergabung; kartumu ditandai **ANDA**.
-- Masuk layar penuh jika diminta, lalu tunggu host memulai.
+- Tunggu host memulai permainan — saat countdown dimulai, layar langsung menampilkan hitung mundur.
 
 ---
 
-## 8. Countdown
+## 7. Countdown
 
 ### Hitung Mundur
 
 ![Tampilan hitung mundur](/window/countdount.png)
 
-Layar menampilkan hitung mundur 10-1 sebelum kuis dimulai.
+Layar menampilkan hitung mundur 10–1 sebelum game dimulai.
 
-- Hitungan **sama persis di semua perangkat** — tidak ada yang mulai lebih dulu.
-- Tidak perlu diklik apa pun; begitu selesai, kuis dimulai serentak.
+- Hitungan disinkronkan di semua perangkat menggunakan timestamp dari server/DB.
+- Setelah selesai, pemain otomatis masuk ke fase awal **Memory Challenge**.
 
 ---
 
-## 9. Gameplay Kuis
+## 8. Mini Game & Gameplay Kuis
 
 ### Memory Challenge
 
 ![Tampilan gameplay kuis](/window/playGame.png)
 ![Tampilan soal kuis bergambar](/window/playGame2.png)
 
-Permainan selingan di sela-sela kuis untuk menguji ingatan.
+Permainan mencocokkan kartu di awal dan di sela-sela kuis untuk menguji ingatan.
 
 - Semua kartu menghadap ke bawah; buka **dua kartu** untuk mencari pasangan yang sama.
-- Pasangan yang cocok terkunci terbuka; kalau salah, seluruh papan bisa diacak ulang.
-- Jumlah kartu mengikuti tingkat kesulitan: MUDAH 12, SEDANG 16, SULIT 20.
-- Muncul otomatis setelah soal ketiga
+- Jumlah kartu mengikuti tingkat kesulitan: **Mudah** 12 kartu (6 pasang), **Sedang** 16 kartu (8 pasang), **Sulit** 20 kartu (10 pasang).
+- Setelah selesai mencocokkan kartu, pemain masuk/kembali ke soal kuis, dan mini game muncul lagi setelah setiap **3 soal** terjawab.
 
-
-## 10. Mini Game: Memory Challenge
-
-### Soal Teks
+### Halaman Kuis
 
 ![Tampilan mini game memory card](/window/kuisGame.png)
 
-Halaman utama permainan: baca soal, jawab, ulangi sampai semua selesai.
+Halaman utama menjawab soal: baca soal, pilih jawaban, dan ulangi sampai semua soal selesai.
 
-- Baca soal di atas, lalu pilih salah satu dari **4 pilihan** jawaban.
-- Urutan pilihan selalu diacak, ada bar progres soal dan timer di layar.
-- Saat soal atau waktu habis, kamu diarahkan ke halaman hasil.
+- Baca soal di atas (termasuk dukungan zoom gambar soal), lalu pilih salah satu dari opsi jawaban yang diacak.
+- Tersedia bar progres soal dan timer di layar.
+- Saat semua soal selesai atau waktu habis, kamu diarahkan ke halaman hasil.
 
 ---
 
-## 11. Host: Pantau Langsung
+## 9. Host: Pantau Langsung
 
 ### Monitor Host Live
 
 ![Tampilan monitor host](/window/host.png)
 
-Host memantau seluruh player tanpa ikut menjawab soal.
+Host memantau seluruh player secara langsung tanpa ikut menjawab soal.
 
-- Kartu tiap pemain menunjukkan fase saat ini: **KUIS**, **GAME**, atau **SELESAI**.
-- Perkembangan bergerak otomatis — tidak perlu me-refresh halaman.
-- Tombol **AKHIRI** untuk mengakhiri permainan lebih awal.
+- Kartu tiap pemain menunjukkan fase saat ini (**QUIZ**, **GAME**, dll.) serta progres jumlah soal terjawab.
+- Perkembangan diperbarui via Supabase Realtime dan BroadcastChannel tanpa refresh.
+- Tombol **Akhiri Game** menghentikan permainan dan membawa semua peserta ke hasil akhir.
 
 ---
 
-## 12. Hasil & Peringkat
+## 10. Hasil & Peringkat
 
 ### Hasil Player
 
@@ -203,26 +200,30 @@ Host memantau seluruh player tanpa ikut menjawab soal.
 
 Halaman akhir bagi player, menampilkan hasil pribadi.
 
-- Perlihatkan peringkat (JUARA 1, 2, 3, dst.), SKOR, BENAR, WAKTU, dan AKURASI.
+- Memperlihatkan peringkat (Juara 1, 2, 3, dst.), skor, jawaban benar, dan durasi waktu.
 
 ### Leaderboard Host
 
 ![Tampilan leaderboard host](/window/hostRessult.png)
 
-Halaman pemenang yang dilihat semua orang di akhir permainan.
+Halaman pemenang yang dilihat host di akhir permainan.
 
-- Podium untuk juara 1-3 lengkap dengan animasi, plus daftar peringkat lengkap.
-- Host bisa **ULANGI** (main lagi dengan kuis sama), **STATISTIK**, atau **HOME**.
+- Podium untuk juara 1–3 lengkap dengan peringkat seluruh peserta.
+- Host dapat menekan **Mulai Ulang** untuk membuat room baru dengan kuis & pengaturan sama, atau kembali ke **Beranda**.
 
 ---
 
-## Alur 15 Tampilan ini
+## Alur Layar Aplikasi
 
 ```
-                          login.png
-                              ↓
-                        dashboard.png
-                              │
+                         dashboard.png (/)
+                    [LOGIN / ProfileMenu | BUAT | GABUNG]
+                               │
+                 (jika belum login saat klik LOGIN / BUAT / GABUNG)
+                               ▼
+                           login.png (/login)
+                    [Email/Username + Password | Daftar eksternal]
+                               │
          ┌─────────────────────┴─────────────────────┐
          │ BUAT (host)                               │ GABUNG (player)
          ▼                                           ▼
@@ -232,12 +233,11 @@ Halaman pemenang yang dilihat semua orang di akhir permainan.
    kuisSetings                                       │
         │                                            │
         └────────────────┬───────────────────────────┘
-                          ▼
-                   hostWaitingRoom       ←── host tekan MULAI
-
+                         ▼
+                  hostWaitingRoom       ←── host tekan MULAI
                          │
                          ▼
-                   playerWaittingRoom      ←── player masuk fullscreen
+                  playerWaittingRoom
                          │
                          ▼
                      countdount
@@ -245,20 +245,15 @@ Halaman pemenang yang dilihat semua orang di akhir permainan.
                          ▼
       ┌───────────────────────────────────────────────┐
       │                                               │
-      ▼                                               │  tiap 3 jawaban
-  playGame  ⇄  playGame2                             │   ↓
-      │  (soal teks)  (soal gambar + zoom)            │
-      │                                               │
-      ▼                                               │
-  kuisGame  (mini game memory) ───────────────────┘
-      │
-      └─► kembali ke soal terakhir (loop)
-
+      ▼                                               │  tiap 3 soal terjawab
+  kuisGame  (Memory Challenge) ──► playGame/playGame2 │
+                                       (soal teks/gambar)
+      ▲                                               │
+      └───────────────────────────────────────────────┘
                          │  permainan selesai
         ┌────────────────┴────────────────┐
         ▼                                 ▼
-  playerResult                          host ← host memantau
-                                          sepanjang main
+  playerResult                          host (monitor live)
                          └────────────────┘
                                   ▼
                            hostRessult
@@ -266,6 +261,5 @@ Halaman pemenang yang dilihat semua orang di akhir permainan.
 
 <Callout type="info">
   **Ingin tahu cara membangunnya?** Bab [Frontend](/docs/frontend)
-  menjelaskan kode tiap halaman di atas, mulai dari Home, Host Lobby,
-  sampai Player Result.
+  menjelaskan kode tiap halaman di atas, dan bab [Login](/docs/login) membahas lengkap sistem autentikasinya.
 </Callout>

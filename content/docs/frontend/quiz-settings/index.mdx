@@ -1,33 +1,49 @@
 ---
 title: "Quiz Settings"
 icon: SlidersHorizontal
-description: "Halaman pembuatan room — atur batas waktu, jumlah soal, dan mode game, lalu buat kode room baru."
+description: "Halaman pembuatan room — atur batas waktu, jumlah soal, dan mode game, lalu buat kode room baru atau mulai Try Out."
 ---
 
+Halaman ini dilindungi secara global oleh `AuthGuard` dan mengambil `profile?.id` dari `useAuth()` sebagai `hostId` saat membuat sesi.
 
 #### app/quiz-settings/page.tsx
 
 ```tsx
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, useMemo, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useAuth } from "@/contexts/AuthContext"
 import { roomManager } from "@/lib/room-manager"
-import { getQuizById } from "@/lib/quiz-data"
-import { quizApi, supabase } from "@/lib/supabase"
-import { sessionManager } from "@/lib/supabase-session-manager"
+import { quizApi } from "@/lib/supabase"
+import { getRandomAvatar } from "@/lib/avatar-utils"
+import { initQuizProgressForSession } from "@/lib/quiz-memory-flow"
 import { PageCornerLogos, pageCornerLogoContentPadding } from "@/components/layout/page-corner-logos"
 import { PageTitle } from '@/components/layout/page-title'
 import { GameBackground } from "@/components/layout/game-background"
 import { SettingsCard } from "./components/settings-card"
-import { SettingsLoadingCard } from "./components/loading-card"
+import { SettingsLoadingCard } from "./components/quiz-settings-controls"
+
+const clearSessionStorageKeys = (code: string) => {
+  ["quiz-progress", "memory-cards-state", "memory-return", "memory-progress", "quiz-last-result"]
+    .forEach((prefix) => localStorage.removeItem(`${prefix}-${code}`))
+}
+
+const QuizSettingsLoading = () => (
+  <GameBackground>
+    <PageCornerLogos />
+    <div className={`relative z-10 container mx-auto px-4 py-8 ${pageCornerLogoContentPadding}`}>
+      <div className="max-w-2xl mx-auto"><PageTitle title="MEMUAT..." /><SettingsLoadingCard /></div>
+    </div>
+  </GameBackground>
+)
 
 function QuizSettingsPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { profile } = useAuth()
   const isTryOut = searchParams.get('mode') === 'tryout'
   const [selectedQuiz, setSelectedQuiz] = useState<string | null>(null)
-  const [hostId, setHostId] = useState<string | null>(null)
   const [timeLimit, setTimeLimit] = useState("5")
   const [questionCount, setQuestionCount] = useState("5")
   const [availableQuestionCount, setAvailableQuestionCount] = useState<number>(0)
@@ -35,12 +51,14 @@ function QuizSettingsPageContent() {
   const [quiz, setQuiz] = useState<any>(null)
   const [isCreatingRoom, setIsCreatingRoom] = useState(false)
   const [isLoadingQuiz, setIsLoadingQuiz] = useState(true)
+  const [createError, setCreateError] = useState<string | null>(null)
 
-  const questionOptions = (() => {
+  const questionOptions = useMemo(() => {
     const allOptions = [5, 10, 15, 20]
     if (availableQuestionCount <= 0) return allOptions
-    return allOptions.filter(v => v <= availableQuestionCount)
-  })()
+    const filtered = allOptions.filter(v => v <= availableQuestionCount)
+    return filtered.length > 0 ? filtered : [availableQuestionCount]
+  }, [availableQuestionCount])
 
   useEffect(() => {
     if (availableQuestionCount <= 0) return
@@ -51,48 +69,8 @@ function QuizSettingsPageContent() {
   }, [availableQuestionCount, questionCount, questionOptions])
 
   useEffect(() => {
-    if (gameMode === "easy") setTimeLimit("5")
-    else if (gameMode === "medium") setTimeLimit("10")
-    else setTimeLimit("15")
+    setTimeLimit(gameMode === "easy" ? "5" : gameMode === "medium" ? "10" : "15")
   }, [gameMode])
-
-  useEffect(() => {
-    const getHostId = async () => {
-      try {
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (authError || !user) {
-          console.error("[QuizSettings] Error getting user:", authError)
-          alert("You must be logged in to create a room. Please log in first.")
-          router.push("/login")
-          return
-        }
-
-        const { data: profile, error: profileError } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('auth_user_id', user.id)
-          .single()
-
-        if (profileError || !profile) {
-          console.error("[QuizSettings] Error getting profile:", profileError)
-          alert("Profile not found. Please complete your profile first.")
-          router.push("/login")
-          return
-        }
-
-        setHostId(profile.id)
-      } catch (error) {
-        console.error("[QuizSettings] Error in getHostId:", error)
-        alert("Error getting user information. Please try again.")
-      }
-    }
-    getHostId()
-  }, [router])
-
-  const pickDefaultQuestionCount = (total: number) => {
-    const options = total > 0 ? [5, 10, 15, 20].filter(v => v <= total) : []
-    return String(options[options.length - 1] ?? 5)
-  }
 
   useEffect(() => {
     const quizId = localStorage.getItem("selectedQuizId")
@@ -100,175 +78,120 @@ function QuizSettingsPageContent() {
       router.push("/select-quiz")
       return
     }
-
     setSelectedQuiz(quizId)
 
     const fetchQuizData = async () => {
       setIsLoadingQuiz(true)
+      setCreateError(null)
       try {
         const quizData = await quizApi.getQuizById(quizId)
         if (quizData) {
           setQuiz(quizData)
-          const total = Array.isArray(quizData?.questions) ? quizData.questions.length : 0
-          setAvailableQuestionCount(total)
-          setQuestionCount(pickDefaultQuestionCount(total))
-          setIsLoadingQuiz(false)
-          return
+          const questionsLen = Array.isArray(quizData.questions) ? quizData.questions.length : 0
+          setAvailableQuestionCount(questionsLen)
+          if (questionsLen === 0) setCreateError("Kuis ini belum memiliki soal. Silakan pilih kuis lain.")
+          else setQuestionCount(String(Math.min(5, questionsLen)))
+        } else {
+          setCreateError("Data kuis tidak ditemukan. Silakan pilih kuis lain.")
         }
       } catch (error) {
         console.error("[QuizSettings] Error fetching quiz:", error)
+        setCreateError("Gagal memuat detail kuis. Silakan coba lagi.")
+      } finally {
+        setIsLoadingQuiz(false)
       }
-
-      const localQuizData = getQuizById(quizId)
-
-      if (localQuizData) {
-        setQuiz(localQuizData)
-        const total = Array.isArray(localQuizData?.questions) ? localQuizData.questions.length : 0
-        setAvailableQuestionCount(total)
-        setQuestionCount(pickDefaultQuestionCount(total))
-      } else {
-        console.warn("[QuizSettings] Quiz not found in both Supabase and local data for ID:", quizId)
-        const fallbackQuiz = {
-          id: quizId,
-          title: "Custom Quiz",
-          description: "A custom quiz created by the host",
-          color: "bg-primary/10 text-primary",
-          difficulty: "Medium" as const,
-          questions: []
-        }
-        setQuiz(fallbackQuiz)
-        setAvailableQuestionCount(0)
-        setQuestionCount("5")
-      }
-
-      setIsLoadingQuiz(false)
     }
-
     fetchQuizData()
   }, [router])
 
-  const handleBackClick = async () => {
-    try {
-      const sessionId = sessionManager.getSessionIdFromStorage()
-      if (sessionId) await sessionManager.deleteSession(sessionId)
-    } catch (error) {
-      console.error("[QuizSettings] Error deleting session:", error)
-    }
+  const handleBackClick = () => {
     localStorage.removeItem("selectedQuizId")
-    localStorage.removeItem("currentHost")
     router.push("/select-quiz")
   }
 
   const handleSettingsComplete = async () => {
-    if (!selectedQuiz || isCreatingRoom || !hostId) {
-      if (!hostId) alert("Please wait for authentication to complete, or log in first.")
-      return
-    }
-
+    if (!selectedQuiz || isCreatingRoom || availableQuestionCount <= 0) return
     setIsCreatingRoom(true)
+    setCreateError(null)
 
     try {
+      const hostId = profile?.id || ("host-" + Math.random().toString(36).substring(2, 9))
       const quizTitle = quiz?.title || `Quiz ${selectedQuiz}`
-
-      const parsedCount = Number.parseInt(questionCount, 10)
-      const finalQuestionCount = availableQuestionCount > 0
-        ? Math.min(Math.max(parsedCount, 1), availableQuestionCount)
-        : Math.max(parsedCount, 1)
+      const parsedCount = Number.parseInt(questionCount, 10) || Math.min(5, availableQuestionCount)
+      const parsedLimit = parseInt(timeLimit, 10) || 5
 
       const room = await roomManager.createRoom(hostId, {
-        questionCount: finalQuestionCount,
-        totalTimeLimit: parseInt(timeLimit),
-        gameMode: gameMode,
+        questionCount: parsedCount, totalTimeLimit: parsedLimit, gameMode,
       }, selectedQuiz, quizTitle)
 
       if (!room) {
-        console.error("[QuizSettings] Failed to create room")
-        alert("Failed to create room. Please try again.")
+        setCreateError("Gagal membuat sesi. Pastikan koneksi dan konfigurasi database aktif.")
         setIsCreatingRoom(false)
         return
       }
 
-      const verifyRoom = await roomManager.getRoom(room.code)
-      if (!verifyRoom) {
-        console.error("[QuizSettings] Room verification failed")
-        alert("Room was created but verification failed. Please try again.")
-        setIsCreatingRoom(false)
-        return
-      }
-
-      try {
-        await sessionManager.createOrUpdateSession(null, 'host', {
-          id: hostId,
-          roomCode: room.code,
-          quizId: selectedQuiz,
-        }, room.code)
-      } catch (error) {
-        console.error("[QuizSettings] Error creating host session:", error)
-      }
-
-      localStorage.setItem("currentHost", JSON.stringify({
-        hostId,
-        roomCode: room.code,
-        quizId: selectedQuiz,
-      }))
-
+      localStorage.setItem("currentHost", JSON.stringify({ hostId, roomCode: room.code, quizId: selectedQuiz }))
       localStorage.setItem(`game-${room.code}`, JSON.stringify({
         quizId: selectedQuiz,
-        settings: {
-          questionCount: parseInt(questionCount),
-          totalTimeLimit: parseInt(timeLimit),
-          gameMode: gameMode,
-        },
+        settings: { questionCount: parsedCount, totalTimeLimit: parsedLimit, gameMode },
       }))
 
       if (isTryOut) {
-        localStorage.setItem(`gameMode-${room.code}`, 'tryout')
+        const avatar = getRandomAvatar()
+        localStorage.setItem(`gameMode-${room.code}`, "tryout")
+
+        const joined = await roomManager.joinRoom(room.code, { nickname: "Latihan", avatar })
+        if (!joined) {
+          setCreateError("Sesi latihan dibuat, tetapi gagal bergabung sebagai pemain.")
+          setIsCreatingRoom(false)
+          return
+        }
+
+        const refreshed = await roomManager.getRoom(room.code)
+        const joinedPlayer = refreshed?.players?.[0]
+        localStorage.setItem("currentPlayer", JSON.stringify({
+          id: joinedPlayer?.id || hostId,
+          nickname: joinedPlayer?.nickname || "Latihan",
+          avatar: joinedPlayer?.avatar || avatar,
+          roomCode: room.code,
+          isHost: false,
+          joinedAt: new Date().toISOString(),
+        }))
+
+        try { clearSessionStorageKeys(room.code) } catch { }
+        initQuizProgressForSession(room.code)
+        const countdownStartTime = new Date().toISOString()
+        localStorage.setItem(`countdown-${room.code}`, JSON.stringify({ startTime: countdownStartTime, duration: 10 }))
+        await roomManager.startCountdown(room.code, hostId, 10)
+        router.push(`/player/${room.code}/game/countdown?mode=tryout`)
+        return
       }
 
-      setTimeout(() => {
-        if (isTryOut) {
-          router.push(`/player/${room.code}/game/countdown?mode=tryout`)
-        } else {
-          router.push(`/lobby?roomCode=${room.code}`)
-        }
-      }, 100)
-
-    } catch (error) {
+      router.push(`/host/${room.code}`)
+    } catch (error: any) {
       console.error("[QuizSettings] Error creating room:", error)
-      alert("An error occurred while creating the room. Please try again.")
+      setCreateError(error?.message || "Terjadi kesalahan saat membuat sesi. Silakan coba lagi.")
       setIsCreatingRoom(false)
     }
   }
 
-  if (!selectedQuiz) {
-    return (
-      <GameBackground>
-        <div className="min-h-screen flex items-center justify-center">
-          <SettingsLoadingCard />
-        </div>
-      </GameBackground>
-    )
-  }
+  if (isLoadingQuiz) return <QuizSettingsLoading />
 
   return (
     <GameBackground>
-      <PageCornerLogos onLogoClick={handleBackClick} />
-
-      <div className={`relative z-10 container mx-auto px-4 py-4 sm:py-1 ${pageCornerLogoContentPadding}`}>
-        <div className="max-w-md mx-auto">
+      <PageCornerLogos />
+      <div className={`relative z-10 container mx-auto px-4 py-8 ${pageCornerLogoContentPadding}`}>
+        <div className="max-w-2xl mx-auto">
+          <PageTitle title="PENGATURAN KUIS" />
           <SettingsCard
-            isLoadingQuiz={isLoadingQuiz}
-            quizTitle={quiz?.title}
-            timeLimit={timeLimit}
-            onTimeLimitChange={setTimeLimit}
-            questionCount={questionCount}
-            questionOptions={questionOptions}
-            onQuestionCountChange={setQuestionCount}
-            gameMode={gameMode}
-            onGameModeChange={setGameMode}
-            isTryOut={isTryOut}
-            isCreatingRoom={isCreatingRoom}
-            onCreateRoom={handleSettingsComplete}
+            isLoadingQuiz={isLoadingQuiz} quizTitle={quiz?.title}
+            timeLimit={timeLimit} questionCount={questionCount}
+            questionOptions={questionOptions} gameMode={gameMode}
+            isTryOut={isTryOut} isCreatingRoom={isCreatingRoom}
+            hasNoQuestions={!isLoadingQuiz && availableQuestionCount <= 0}
+            errorMessage={createError}
+            onTimeLimitChange={setTimeLimit} onQuestionCountChange={setQuestionCount}
+            onGameModeChange={setGameMode} onBack={handleBackClick} onCreateRoom={handleSettingsComplete}
           />
         </div>
       </div>
@@ -278,18 +201,9 @@ function QuizSettingsPageContent() {
 
 export default function QuizSettingsPage() {
   return (
-    <>
-      <PageTitle title={`Settings`} />
-      <Suspense fallback={
-        <GameBackground>
-          <div className="min-h-screen flex items-center justify-center">
-            <SettingsLoadingCard />
-          </div>
-        </GameBackground>
-      }>
-        <QuizSettingsPageContent />
-      </Suspense>
-    </>
+    <Suspense fallback={<QuizSettingsLoading />}>
+      <QuizSettingsPageContent />
+    </Suspense>
   )
 }
 ```
