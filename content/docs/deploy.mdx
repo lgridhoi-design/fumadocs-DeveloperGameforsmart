@@ -55,7 +55,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 NEXT_PUBLIC_SITE_URL=https://memoryquiz.gameforsmart.com
 ```
 
-> Catatan: jika deploy langsung menggunakan kode asli `Memory-Game` (arsitektur dua database), tambahkan juga variabel `NEXT_PUBLIC_SUPABASE_PLAYERS_URL` dan `NEXT_PUBLIC_SUPABASE_PLAYERS_ANON_KEY` di pengaturan Vercel.
+> Catatan: jika deploy langsung menggunakan kode asli `Memory-Game` (arsitektur dua database), tambahkan juga variabel `NEXT_PUBLIC_SUPABASE_PLAYERS_URL` dan `NEXT_PUBLIC_SUPABASE_PLAYERS_ANON_KEY` (serta service role key di sisi server bila diperlukan) di pengaturan Vercel. Pada domain `*.gameforsmart.com`, `@supabase/ssr` di `lib/supabase.ts` dan `lib/auth-redirect.ts` otomatis berbagi cookie sesi agar fitur registrasi dan halaman **Statistik** (`app.gameforsmart.com/stat/[sessionId]`) terhubung mulus.
 
 Tambahkan ke scope **Production, Preview, dan Development**, lalu redeploy aplikasinya.
 

@@ -27,14 +27,14 @@ Player join via kode/QR/link
      ↓
 Countdown 10 detik (sinkron semua device)
      ↓
-Quiz dimulai → setiap 3 jawaban → Memory Card Game
+Quiz dimulai (dimulai dari Memory Challenge) → setiap 3 jawaban → Memory Card Game
      ↓
 Quiz selesai / waktu habis
      ↓
-Host → Leaderboard | Player → Result
+Host → Leaderboard | Player → Result (+ buka Statistik)
 ```
 
-Fitur utama yang dibangun: autentikasi Email/Username + Password dengan proteksi rute (`AuthGuard`), room multiplayer real-time, join via kode 6-digit & QR, mini game memory card, mode Try Out mandiri, dan timer sinkron lintas device.
+Fitur utama yang dibangun: autentikasi Email/Username + Password dengan proteksi rute (`AuthGuard`) & cookie lintas subdomain (`@supabase/ssr`), room multiplayer real-time, join via kode 6-digit & QR, mini game memory card, mode Try Out mandiri, timer sinkron lintas device, dan tautan **Statistik** hasil permainan.
 
 ---
 
@@ -102,7 +102,7 @@ Daftar lengkap dipakai langsung oleh komponen `MemoryGame` di `components/game/m
 | State Sync | Supabase Realtime + BroadcastChannel |
 | Deploy | Vercel / Next.js Server |
 
-Dependency utama di `package.json`: `@supabase/supabase-js`, `framer-motion`, `lucide-react`, `qrcode.react`, `html5-qrcode`, `sonner`, `zod`.
+Dependency utama di `package.json`: `@supabase/supabase-js`, `@supabase/ssr`, `framer-motion`, `lucide-react`, `qrcode.react`, `html5-qrcode`, `sonner`, `zod`.
 
 ---
 
@@ -140,7 +140,7 @@ app/                   # Halaman Next.js (App Router)
 components/            # auth/, ui/, layout/, guards/, game/, player/, join/, branding/, feedback/
 contexts/              # AuthContext (user, profile, loading, logout)
 hooks/                 # use-room, use-quiz, use-synchronized-timer, use-server-synchronized-countdown
-lib/                   # supabase client, room manager, score queue, quiz-memory-flow, display-name
+lib/                   # supabase client (@supabase/ssr), auth-redirect, player-stats, room manager, score queue, quiz-memory-flow, display-name
 public/                # Aset: /memogame/*.webp, /ava1..ava16.webp, /audio, /font, /images
 ```
 

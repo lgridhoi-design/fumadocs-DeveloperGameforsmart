@@ -1,7 +1,7 @@
 ---
 title: MemoryQuiz
 icon: Puzzle
-description: Pengenalan game MemoryQuiz — Puzzle Memory tempat kartu cocok membuka kuis tersembunyi.
+description: Pengenalan game MemoryQuiz — game Puzzle Memory yang memadukan Memory Challenge kartu hewan dan kuis real-time.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -10,13 +10,13 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 
 # MemoryQuiz 🧩
 
-MemoryQuiz adalah game **Puzzle - Memory** — latih daya ingat visual sambil menguji pengetahuan. Cocokkan **dua kartu yang sama** untuk membuka dan menjawab **kuis tersembunyi** di baliknya.
+MemoryQuiz adalah game **Puzzle - Memory** — latih daya ingat visual sambil menguji pengetahuan. Selesaikan **Memory Challenge** dengan mencocokkan semua pasangan kartu di awal permainan (serta setiap **3 soal** terjawab), lalu jawab seluruh soal kuis secepat dan setepat mungkin.
 
 Mainkan di [memoryquiz.gameforsmart.com](https://memoryquiz.gameforsmart.com).
 
 <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card my-6">
-  <img src="/window/playGame.png" alt="Papan MemoryQuiz — kartu memori yang harus dicocokkan" className="w-full object-cover" loading="lazy" />
-  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Papan permainan — semua kartu tertutup, cocokkan pasangan yang sama</figcaption>
+  <img src="/window/playGame2.png" alt="Papan MemoryQuiz — kartu memori tertutup dengan penghitung waktu dan pasangan" className="w-full object-cover" loading="lazy" />
+  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Papan Memory Challenge — cocokkan semua pasangan kartu untuk lanjut ke soal kuis</figcaption>
 </figure>
 
 <Cards>
@@ -53,20 +53,20 @@ Mainkan di [memoryquiz.gameforsmart.com](https://memoryquiz.gameforsmart.com).
 <Steps>
 <Step>
 
-### Cocokkan Kartu
-Tap/klik dua kartu tertutup. Kalau gambarnya sama, pasangan terkunci dan soal terbuka.
+### Cocokkan Kartu (Memory Challenge)
+Di awal putaran semua kartu terbuka 3 detik untuk dihafal, lalu tertutup. Tap/klik dua kartu tertutup untuk mencocokkan seluruh pasangan hewan (6, 8, atau 10 pasang sesuai mode).
 
 </Step>
 <Step>
 
 ### Jawab Kuis
-Soal hanya muncul setelah pasangan cocok. Pilih satu dari empat opsi (A, B, C, D).
+Setelah seluruh pasangan kartu cocok, kamu masuk ke halaman kuis. Pilih satu dari empat opsi (A, B, C, D). Setiap **3 soal** terjawab, kamu kembali bermain Memory Challenge bila masih ada soal tersisa.
 
 </Step>
 <Step>
 
-### Kumpulkan Skor
-Skor = ketepatan jawaban + kecepatan menjawab + sedikit kesalahan membalik kartu. Naik ke puncak Live Leaderboard!
+### Kumpulkan Skor & Lihat Statistik
+Skor kuis dihitung dari persentase jawaban benar (`0–100`), sedangkan waktu penyelesaian menentukan peringkat saat skor sama. Di akhir permainan, tekan tombol **Statistik** untuk melihat rincian hasil sesi.
 
 </Step>
 </Steps>
@@ -75,17 +75,17 @@ Skor = ketepatan jawaban + kecepatan menjawab + sedikit kesalahan membalik kartu
 
 ## Login
 
-Sebelum bermain, kamu perlu login. Halaman login muncul otomatis saat membuka MemoryQuiz.
+Sebelum membuat atau bergabung ke room, kamu perlu login. Halaman `/login` muncul otomatis jika belum masuk saat menekan **BUAT** atau **GABUNG**.
 
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-6">
   <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card">
-    <img src="/window/login.png" alt="Login MemoryQuiz di desktop" className="aspect-video w-full object-cover" loading="lazy" />
-    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Tampilan login</figcaption>
+    <img src="/window/login.png" alt="Referensi tampilan login MemoryQuiz" className="aspect-video w-full object-cover" loading="lazy" />
+    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Tampilan referensi login (versi aktif menggunakan Email / Username + Password)</figcaption>
   </figure>
 </div>
 
 | Metode | Cara |
 | --- | --- |
-| 🔵 Google | Klik **Continue with Google** dan pilih akun Google yang terdaftar |
-| 🔑 Email / Username | Isi **Email or Username** + **Password**, lalu klik **LOGIN** |
+| 🔑 Email / Username | Isi **Email atau username** + **Password**, lalu klik **MASUK** |
+| 📝 Belum punya akun | Klik **DAFTAR SEKARANG →** untuk mendaftar di `https://app.gameforsmart.com/register` |
 

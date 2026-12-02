@@ -120,4 +120,4 @@ CREATE POLICY "Allow all participants" ON participants FOR ALL USING (true) WITH
 | `participants` | Data per pemain (skor, jawaban, heartbeat) |
 | `quizzes` | Daftar kuis beserta soalnya |
 
-> Versi asli proyek memakai **dua database** (utama + players), RPC `update_player_progress`, dan cleanup `pg_cron`. Semua itu sengaja dihilangkan di sini agar cukup dengan satu project Supabase dan langsung berfungsi.
+> Versi asli proyek (`Memory-Game`) memakai **dua database** (`quizzes`/`profiles`/`game_sessions` di Supabase utama dan `memoryquiz.sessions`/`memoryquiz.participants` di Supabase Players), RPC `get_server_time`, serta sinkronisasi hasil akhir (`sync_results`) ke `game_sessions` untuk halaman **Statistik** (`lib/player-stats.ts`). Semua itu sengaja disederhanakan di bab ini agar cukup dengan satu project Supabase dan langsung berfungsi.

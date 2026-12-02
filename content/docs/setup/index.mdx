@@ -36,7 +36,7 @@ Install package inti yang dipakai `Memory-Game`:
 
 ```bash
 npm install next@14.2.16 react@^18 react-dom@^18
-npm install @supabase/supabase-js
+npm install @supabase/supabase-js @supabase/ssr
 npm install zod sonner lucide-react framer-motion
 npm install qrcode.react html5-qrcode
 ```
@@ -151,20 +151,38 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3002
 Untuk mengikuti bab [Database](/docs/database) dan [Backend](/docs/backend) versi sederhana, cukup isi tiga variabel di atas. Namun jika kamu menyalin modul `lib/supabase-players.ts` dari repositori `Memory-Game`, repositori asli juga mendukung variabel tambahan `NEXT_PUBLIC_SUPABASE_PLAYERS_URL` dan `NEXT_PUBLIC_SUPABASE_PLAYERS_ANON_KEY` (serta service role key di sisi server) dengan placeholder serupa.
 </Callout>
 
-`lib/supabase.ts` membaca URL & anon key dengan aman menggunakan `createClient`:
+`lib/supabase.ts` membaca URL & anon key dan memakai `createBrowserClient` (`@supabase/ssr`) di browser agar cookie auth dapat berbagi domain `*.gameforsmart.com` (via `lib/auth-redirect.ts`), dengan fallback `createClient` di sisi server:
 
 ```ts
 import { createClient } from "@supabase/supabase-js"
+import { createBrowserClient } from "@supabase/ssr"
+import { getSharedCookieDomain, isSecureAuthHost } from "@/lib/auth-redirect"
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+function createGFSClient() {
+  if (typeof window === "undefined") {
+    return createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+  }
+  const domain = getSharedCookieDomain(window.location.hostname)
+  const secure = isSecureAuthHost(window.location.hostname)
+  return createBrowserClient(supabaseUrl, supabaseAnonKey, {
+    cookieOptions: { domain, path: "/", sameSite: "lax", secure },
+    cookieEncoding: "raw",
+    cookies: { encode: "tokens-only" },
+    auth: { autoRefreshToken: true },
+  })
+}
+
+export const supabase = createGFSClient()
 
 export const isSupabaseConfigured = () => Boolean(supabaseUrl && supabaseAnonKey)
 ```
 
-> Skema SQL (`sessions`, `participants`, `quizzes` + Realtime + RLS) dijalankan di SQL Editor mengikuti bab [Database](/docs/database).
+> Untuk detail `lib/auth-redirect.ts`, lihat bab [Login](/docs/login). Skema SQL (`sessions`, `participants`, `quizzes` + Realtime + RLS) dijalankan di SQL Editor mengikuti bab [Database](/docs/database).
 
 </Step>
 <Step>

@@ -10,23 +10,72 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 Bab ini mengikuti implementasi **autentikasi sederhana** di proyek `Memory-Game`:
 
-- **Login menggunakan Email atau Username + Password** langsung melalui `@supabase/supabase-js` (tanpa API route khusus, tanpa Google OAuth, dan tanpa reCAPTCHA).
+- **Login menggunakan Email atau Username + Password** langsung melalui `@supabase/supabase-js` & `@supabase/ssr` (tanpa API route khusus, tanpa Google OAuth, dan tanpa reCAPTCHA).
+- **Cookie sesi lintas subdomain (`*.gameforsmart.com`)** dikonfigurasi di `lib/auth-redirect.ts` dan `lib/supabase.ts`, sehingga saat membuka registrasi atau halaman **Statistik** di `app.gameforsmart.com/stat/[sessionId]`, sesi autentikasi tetap terbawa.
 - **Registrasi akun** diarahkan ke halaman eksternal GameForSmart (`https://app.gameforsmart.com/register`) pada tab baru.
 - **Beranda (`/`) tetap terbuka** untuk semua pengunjung, sedangkan rute bermain & membuat room (`/select-quiz`, `/quiz-settings`, `/join`) dilindungi oleh `AuthGuard`.
 
 ---
 
-## 1. Client Supabase — `lib/supabase.ts`
+## 1. Helper Domain Cookie & Client Supabase — `lib/auth-redirect.ts` & `lib/supabase.ts`
 
-Client Supabase dibuat memakai `createClient` dari `@supabase/supabase-js` dengan nilai dari `.env.local` (gunakan placeholder saat setup, **jangan pernah menaruh token/key asli di kode atau dokumentasi**):
+Pertama, `lib/auth-redirect.ts` mendeteksi apex domain (`gameforsmart.com`, `gameforsmart.my.id`, `ubig.my.id`, `ubigdev.com`) untuk berbagi cookie antar subdomain serta membangun URL halaman statistik `https://app.<apex>/stat/[sessionId]`:
+
+#### lib/auth-redirect.ts
+
+```ts
+const APEXES = ["gameforsmart.com", "gameforsmart.my.id", "ubig.my.id", "ubigdev.com"] as const
+
+export function getCookieApex(hostname: string): string | null {
+  const host = hostname.toLowerCase().split(":")[0]
+  return APEXES.find((a) => host === a || host.endsWith(`.${a}`)) ?? null
+}
+
+export function getSharedCookieDomain(hostname: string): string | undefined {
+  const apex = getCookieApex(hostname)
+  return apex ? `.${apex}` : undefined
+}
+
+export function isSecureAuthHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().split(":")[0]
+  return Boolean(getCookieApex(host) || host.endsWith(".vercel.app") || host.includes("ngrok"))
+}
+
+export function getAppStatsUrl(sessionId: string, hostname?: string): string {
+  const host = hostname || (typeof window !== "undefined" ? window.location.hostname : "")
+  const apex = getCookieApex(host)
+  const base = apex && apex !== "gameforsmart.com" ? `https://app.${apex}` : "https://app.gameforsmart.com"
+  return `${base}/stat/${sessionId}`
+}
+```
+
+Selanjutnya, `lib/supabase.ts` membuat client browser menggunakan `createBrowserClient` dari `@supabase/ssr` (dengan fallback `createClient` untuk SSR) dan nilai dari `.env.local` (gunakan placeholder saat setup, **jangan pernah menaruh token/key asli di kode atau dokumentasi**):
 
 ```ts
 import { createClient } from "@supabase/supabase-js"
+import { createBrowserClient } from "@supabase/ssr"
+import { getSharedCookieDomain, isSecureAuthHost } from "@/lib/auth-redirect"
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+function createGFSClient() {
+  if (typeof window === "undefined") {
+    return createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+  }
+  const domain = getSharedCookieDomain(window.location.hostname)
+  const secure = isSecureAuthHost(window.location.hostname)
+  return createBrowserClient(supabaseUrl, supabaseAnonKey, {
+    cookieOptions: { domain, path: "/", sameSite: "lax", secure },
+    cookieEncoding: "raw",
+    cookies: { encode: "tokens-only" },
+    auth: { autoRefreshToken: true },
+  })
+}
+
+export const supabase = createGFSClient()
 
 export const isSupabaseConfigured = () => Boolean(supabaseUrl && supabaseAnonKey)
 ```

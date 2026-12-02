@@ -50,7 +50,7 @@ memory-game/
 │   │       └── result/          # Hasil akhir pemain
 │   └── api/                     # Route Handlers (server-only)
 │       ├── quizzes/[id]/
-│       └── rooms/               # create, [roomCode], join, participant, heartbeat, countdown-state
+│       └── rooms/               # route.ts, [roomCode]/, join/, participant/, heartbeat/, countdown-state/
 ├── components/                  # Komponen React lintas halaman
 │   ├── auth/                    # auth-guard.tsx (proteksi rute & redirect)
 │   ├── ui/                      # Komponen shadcn/ui (button, card, dialog, select, ...)
@@ -64,8 +64,10 @@ memory-game/
 ├── contexts/
 │   └── AuthContext.tsx          # State autentikasi global (user, profile, loading, logout)
 ├── hooks/                       # use-room, use-quiz, use-synchronized-timer, use-server-synchronized-countdown
-├── lib/                         # Supabase client, room manager, progress, timer, display-name
+├── lib/                         # Supabase client, room manager, stats, auth-redirect, progress, timer, display-name
 ├── data/                        # indonesian-names.json
+├── styles/                      # countdown.css
+├── sql/                         # 01_create_tables.sql, 02_seed_data.sql, 03_sample_queries.sql
 └── public/                      # Aset statis: ava1..16.webp, /memogame/*.webp, /font/, /images/, /audio/
 ```
 
@@ -119,14 +121,19 @@ Komponen yang dipakai oleh lebih dari satu halaman (contoh: `floating-action-but
 
 | File | Fungsi |
 | --- | --- |
-| `lib/supabase.ts` | Client browser Supabase + `quizApi` + `isSupabaseConfigured()` |
+| `lib/supabase.ts` | Client browser Supabase (`@supabase/ssr`) + `quizApi` (filter kuis publik) + `isSupabaseConfigured()` |
+| `lib/auth-redirect.ts` | Cookie domain lintas subdomain (`*.gameforsmart.com`) & pembangun URL statistik (`getAppStatsUrl`) |
+| `lib/player-stats.ts` | Resolusi `game_sessions.id` dari `roomCode` & membuka halaman statistik di `app.gameforsmart.com/stat/[sessionId]` |
 | `lib/supabase-server.ts` | Client server (untuk Route Handler di `app/api`) |
 | `lib/supabase-players.ts` | Helper peserta & sesi realtime pada repositori dual-DB |
-| `lib/supabase-room-manager.ts` & `lib/room-manager.ts` | Buat room, join/leave room, countdown, update progress & status |
+| `lib/supabase-room-manager.ts` & `lib/room-manager.ts` | Buat room, join/leave room, countdown, update progress, sinkronisasi hasil akhir |
 | `lib/quiz-memory-flow.ts` | Aturan kapan mini game memory muncul |
 | `lib/player-quiz-progress.ts` | Hitung progres soal & pengurutan peringkat leaderboard |
+| `lib/score-update-queue.ts` | Antrean update skor & jawaban agar tidak terjadi race condition |
 | `lib/display-name.ts` | Resolusi nama tampilan user (`fullname` / `nickname` / `username`) |
-| `lib/timer-utils.ts` & `lib/server-time.ts` | Sinkronisasi waktu antar perangkat |
+| `lib/avatar-utils.ts` & `lib/fullscreen-utils.ts` | Daftar avatar bawaan (`ava1..16.webp`) & helper fullscreen browser |
+| `lib/quiz-data.ts` & `lib/utils.ts` | Tipe data soal lokal (fallback) & helper className `cn()` |
+| `lib/timer-utils.ts` & `lib/server-time.ts` | Sinkronisasi waktu & perhitungan countdown/timer antar perangkat |
 | `hooks/use-room.ts` | Subscribe status & daftar peserta room secara real-time |
 | `hooks/use-quiz.ts` | Fetch & cache daftar kuis terpaginasi |
 | `hooks/use-synchronized-timer.ts` & `hooks/use-server-synchronized-countdown.ts` | Timer sinkron dan countdown 10 detik |

@@ -1,67 +1,67 @@
 ---
 title: Mekanik & Tingkat Kesulitan
 icon: Trophy
-description: Penjelasan mekanik MemoryQuiz — fase permainan, sistem skor, dan strategi menang.
+description: Penjelasan mekanik MemoryQuiz — siklus Memory Challenge ⇄ Quiz, penalti acak kartu, sistem skor, dan strategi menang.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 import { Card, Cards } from 'fumadocs-ui/components/card';
 
-MemoryQuiz menguji dua kecerdasan sekaligus: **memori visual jangka pendek** 🧠 dan **pengetahuan faktual kuis** 📚.
+MemoryQuiz menguji dua hal sekaligus: **memori visual jangka pendek** 🧠 saat menyelesaikan Memory Challenge dan **ketepatan serta kecepatan menjawab kuis** 📚.
 
 ---
 
 ## Alur Permainan
 
-### 1. 👀 Fase Observasi
-Di awal putaran, semua kartu sempat terbuka sesaat. Manfaatkan waktu singkat ini untuk menghafal posisi!
+### 1. 👀 Fase Preview (3 Detik)
+Di awal setiap putaran Memory Challenge, semua kartu terbuka selama **3 detik** agar kamu bisa menghafal posisinya sebelum kartu menutup (`?`).
 
-- Fokus ke sudut / pola, bukan semua kartu.
-- Ingat 2–3 pasang prioritas.
+- Fokus ke sudut atau pola berdekatan, bukan mencoba menghafal semuanya sekaligus.
+- Ingat 2–3 pasang prioritas terlebih dahulu.
 
-### 2. 🃏 Fase Pencocokan
-Balik dua kartu yang sama untuk membuka kuis:
+### 2. 🃏 Fase Memory Challenge
+Balik dua kartu tertutup untuk mencari pasangan gambar yang sama:
 
-- **Cocok** → pasangan terkunci + soal terbuka.
-- **Gagal** → kartu tertutup lagi.
+- **Cocok** → pasangan terkunci lalu menghilang dari papan. Cocok berturut-turut memicu **KOMBO** beruntun.
+- **Tidak cocok** → kartu menutup lagi. Hati-hati: **3 kali salah berturut-turut** memicu penalti **acak ulang kartu** yang belum cocok (diikuti preview ulang 3,5 detik)!
+- Setelah **seluruh pasangan** di papan cocok, kamu langsung masuk/kembali ke halaman kuis.
 
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4">
   <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card">
-    <img src="/window/playGame.png" alt="Papan kartu tertutup — fase Pencocokan" className="aspect-video w-full object-cover" loading="lazy" />
-    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Kartu tertutup — cari pasangan yang sama</figcaption>
+    <img src="/window/playGame.png" alt="Preview semua kartu terbuka 3 detik di awal Memory Challenge" className="aspect-video w-full object-cover" loading="lazy" />
+    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Preview 3 detik — semua kartu terbuka untuk dihafal</figcaption>
   </figure>
   <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card">
-    <img src="/window/playGame2.png" alt="Soal kuis bergambar dengan zoom" className="aspect-video w-full object-cover" loading="lazy" />
-    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Pasangan cocok → soal bergambar terbuka</figcaption>
+    <img src="/window/playGame2.png" alt="Papan kartu memori tertutup dengan timer dan penghitung pasangan" className="aspect-video w-full object-cover" loading="lazy" />
+    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Kartu tertutup — cari seluruh pasangan sebelum waktu habis</figcaption>
   </figure>
 </div>
 
-### 3. ❓ Quiz Phase
-Kuis **HANYA** muncul jika pasangan cocok. Jawab 1 dari 4 opsi secepat dan setepat mungkin.
+### 3. ❓ Fase Quiz (Siklus Setiap 3 Soal)
+Setelah Memory Challenge selesai, kamu menjawab soal pilihan ganda (4 opsi acak, gambar soal & opsi bisa di-zoom). Setiap **3 soal terjawab** (selama masih ada soal tersisa), kamu kembali ke **Memory Challenge**.
 
 <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card my-4">
-  <img src="/window/kuisGame.png" alt="Soal kuis teks dengan 4 opsi dan timer" className="w-full object-cover" loading="lazy" />
-  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Soal teks — ada bar progres dan timer</figcaption>
+  <img src="/window/kuisGame.png" alt="Soal kuis dengan 4 opsi, bar progres, dan timer" className="w-full object-cover" loading="lazy" />
+  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Halaman kuis — tampilkan progres soal, nomor soal, dan sisa waktu</figcaption>
 </figure>
 
 ```
-Observasi → Pencocokan ⇄ Quiz → Selesai → Leaderboard / Result
+Countdown (10s) → Memory Challenge ⇄ Quiz (tiap 3 soal) → Selesai → Leaderboard / Result (+ Statistik)
 ```
 
 ---
 
-## Sistem Skor
+## Sistem Skor & Peringkat
 
-Total skor dihitung dari 3 komponen:
-
-| Komponen | 
-| --- | 
-| 🎯 Ketepatan Jawaban | 
-| ⚡ Waktu Kuis |
-| 🃏 Waktu Memori | 
+- **Skor Kuis (`0–100`)**: dihitung proporsional dari jumlah jawaban benar dibanding total soal (`Math.round((benar / totalSoal) * 100)`).
+- **Urutan Peringkat Leaderboard**:
+  1. **Skor Tertinggi**
+  2. **Menyelesaikan seluruh soal** lebih diutamakan daripada yang belum selesai
+  3. **Waktu Penyelesaian Tercepat** (`WAKTU` — mencakup durasi Memory Challenge + Kuis)
+  4. **Bergabung ke room lebih dahulu**
 
 <Callout title="Tips Jago" type="info">
-  Fokus menghafal letak kartu! Pemain sering kalah bukan karena tidak tahu jawaban, tapi karena **kehabisan waktu menemukan pasangan kartunya**.
+  Meskipun poin berasal dari jawaban kuis, menyelesaikan Memory Challenge dengan cepat dan tanpa salah 3x berturut-turut menjaga total **WAKTU** tetap singkat (penentu peringkat saat skor seri) dan mencegah kehabisan waktu!
 </Callout>
 
 ---
@@ -95,10 +95,10 @@ Semakin banyak kartu → semakin sulit menghafal, tapi semakin seru!
 
 ## Strategi Menang
 
-1. **Petakan dulu** — hafalkan posisi saat observasi, jangan langsung klik acak.
+1. **Petakan dulu** — hafalkan posisi saat preview 3 detik, jangan langsung klik acak.
 2. **Kunci yang yakin** — cocokkan pasangan yang sudah dihafal sebelum eksplorasi.
-3. **Jawab tanpa ragu** — kalau sudah yakin, langsung pilih. Keraguan membuang waktu.
-4. **Jaga ritme** — stabil lebih baik daripada cepat tapi banyak miss.
+3. **Hindari 3x salah beruntun** — selain mengacak ulang kartu yang tersisa, penalti ini menguras waktu pertandingan.
+4. **Jawab cepat dan akurat** — ketepatan menentukan skor, sedangkan kecepatan menjawab menjadi penentu saat skor seri.
 
 <Cards>
   <Card

@@ -85,7 +85,7 @@ const moduleCards = [
   {
     title: 'Login & Autentikasi',
     description:
-      'Supabase Auth sederhana dengan Email/Username + Password, AuthContext, AuthGuard, dan register eksternal.',
+      'Supabase Auth dengan Email/Username + Password, AuthContext, AuthGuard, cookie lintas subdomain (@supabase/ssr), dan register eksternal.',
     href: '/docs/login',
     icon: LogIn,
     cardBg: 'bg-[#272111]/80 hover:bg-[#342b16] border-yellow-900/40 hover:border-yellow-500/60',

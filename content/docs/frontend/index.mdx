@@ -71,9 +71,10 @@ frontend/player/result/            # → sub-folder bab ini
 - `hooks/use-room.ts` — subscribe realtime status room (`room`, `loading`).
 - `hooks/use-synchronized-timer.ts` — timer yang sinkron memakai *server time*.
 - `hooks/use-quiz.ts` — fetch daftar quiz terpaginasi dengan cache sessionStorage.
-- `lib/room-manager.ts` / `lib/supabase-room-manager.ts` — buat room, join/keluar room, update status, mark player finished.
+- `lib/room-manager.ts` / `lib/supabase-room-manager.ts` — buat room, join/keluar room, update status, mark player finished, sinkronisasi hasil.
 - `lib/quiz-memory-flow.ts` — logika kapan mini game memory muncul.
 - `lib/player-quiz-progress.ts` — hitung progres soal & urutkan leaderboard.
+- `lib/player-stats.ts` & `lib/auth-redirect.ts` — resolusi `game_sessions.id` dan membuka halaman statistik di `app.gameforsmart.com/stat/[sessionId]` dengan cookie sesi lintas subdomain.
 
 Komponen yang dipakai banyak halaman berada di root `components/` (mis. `components/layout/floating-action-buttons.tsx`, `components/layout/game-background.tsx`, `components/game/memory-game.tsx`, `components/game/countdown-timer.tsx`).
 
@@ -85,5 +86,5 @@ Komponen yang dipakai banyak halaman berada di root `components/` (mis. `compone
 2. Host memilih kuis di `/select-quiz` → mengatur game di `/quiz-settings` → membuat room dan masuk ke `/host/[roomCode]`.
 3. Player membuka `/join` (atau `/join/[roomCode]`) → memasukkan kode 6 digit → menunggu di `/player/[roomCode]/waiting`.
 4. Host menekan **Mulai** di lobby → semua perangkat masuk ke hitung mundur 10 detik.
-5. Setelah countdown selesai, player memulai **Memory Challenge** awal → bergantian menjawab soal di `/quiz` dan mengulang **Memory Challenge** setiap 3 soal terjawab → berakhir di `/result`.
-6. Host memantau progres di `/host/[roomCode]/monitor`, lalu melihat podium di `/host/leaderboard`.
+5. Setelah countdown selesai, player memulai **Memory Challenge** awal → bergantian menjawab soal di `/quiz` dan mengulang **Memory Challenge** setiap 3 soal terjawab → berakhir di `/result` (dengan tombol **Statistik**).
+6. Host memantau progres di `/host/[roomCode]/monitor`, lalu melihat podium di `/host/leaderboard` (dengan tombol **Beranda**, **Mulai Ulang**, dan **Statistik**).

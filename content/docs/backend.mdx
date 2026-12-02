@@ -21,7 +21,7 @@ export const serverSupabase = createClient(
 )
 ```
 
-> Tabel `sessions` dan `participants` sudah dibuat di bab [Database](/docs/database) — satu project Supabase, RLS boleh akses read/write. Di repositori `Memory-Game` lengkap, terdapat pula endpoint `/api/rooms`, `/api/rooms/[roomCode]`, `/api/rooms/[roomCode]/participant`, dan `/api/quizzes/[id]` untuk arsitektur dual-database.
+> Tabel `sessions` dan `participants` sudah dibuat di bab [Database](/docs/database) — satu project Supabase, RLS boleh akses read/write. Di repositori `Memory-Game` lengkap, terdapat pula endpoint `POST /api/rooms`, `PATCH / DELETE /api/rooms/[roomCode]` (termasuk `action: 'sync_results'` untuk menyinkronkan `participants`, `responses`, `status: 'finished'`, `started_at`, dan `ended_at` ke `game_sessions` demi fitur statistik), `/api/rooms/[roomCode]/participant`, dan `/api/quizzes/[id]` untuk arsitektur dual-database.
 
 ## 1. Join Room — `app/api/rooms/[roomCode]/join/route.ts`
 

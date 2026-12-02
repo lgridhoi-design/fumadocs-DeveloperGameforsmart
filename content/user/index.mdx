@@ -10,13 +10,13 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 
 # Selamat Datang, Pemain! 🎮
 
-Ini adalah **dashboard panduan pemain** MemoryQuiz — game **Puzzle - Memory** tempat kamu mencocokkan kartu untuk membuka kuis tersembunyi.
+Ini adalah **dashboard panduan pemain** MemoryQuiz — game **Puzzle - Memory** tempat kamu mencocokkan kartu memori di awal permainan dan setiap 3 soal terjawab untuk menyelesaikan kuis!
 
 Bisa dimainkan di [memoryquiz.gameforsmart.com](https://memoryquiz.gameforsmart.com).
 
 <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card my-6">
   <img src="/window/dashboard.png" alt="Dashboard MemoryQuiz — tombol BUAT untuk Host dan GABUNG untuk Player" className="w-full object-cover" loading="lazy" />
-  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Tampilan awal setelah login — Host pilih BUAT, Player pilih GABUNG</figcaption>
+  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Tampilan beranda — Host pilih BUAT, Player pilih GABUNG</figcaption>
 </figure>
 
 <Callout title="Baru pertama kali main?">
@@ -31,13 +31,13 @@ Bisa dimainkan di [memoryquiz.gameforsmart.com](https://memoryquiz.gameforsmart.
   <Card
     icon="Crown"
     title="Saya Host — Buat Sesi"
-    description="Buat room, pilih kuis, bagikan Room Code 6-digit, dan pantau Live Leaderboard."
+    description="Buat room, pilih kuis, bagikan kode 6-digit atau QR, pantau progres live, dan lihat Leaderboard."
     href="/user/host"
   />
   <Card
     icon="User"
     title="Saya Player — Gabung Game"
-    description="Masukkan Room Code, tunggu di Lobby, cocokkan kartu dan jawab kuis."
+    description="Masukkan kode 6-digit atau scan QR, tunggu di ruang tunggu, mainkan Memory Challenge & jawab kuis."
     href="/user/player"
   />
   <Card
@@ -49,13 +49,13 @@ Bisa dimainkan di [memoryquiz.gameforsmart.com](https://memoryquiz.gameforsmart.
   <Card
     icon="Puzzle"
     title="Mekanik & Skor"
-    description="Pahami fase Observasi → Pencocokan → Quiz, plus cara skor dihitung."
+    description="Pahami fase Preview → Memory Challenge ⇄ Quiz, penalti acak kartu, dan perhitungan peringkat."
     href="/user/mekanik"
   />
   <Card
     icon="LogIn"
     title="Cara Login"
-    description="Masuk dengan Google atau Email/Username sebelum bermain."
+    description="Masuk dengan Email atau Username + Password sebelum membuat atau bergabung ke room."
     href="/user/memoryquiz#login"
   />
 </Cards>
@@ -68,35 +68,35 @@ Bisa dimainkan di [memoryquiz.gameforsmart.com](https://memoryquiz.gameforsmart.
 <Step>
 
 ### 1. Login
-Buka [memoryquiz.gameforsmart.com](https://memoryquiz.gameforsmart.com). Klik **Continue with Google** atau isi **Email / Username + Password**, lalu **LOGIN**.
+Buka [memoryquiz.gameforsmart.com](https://memoryquiz.gameforsmart.com), lalu klik **LOGIN** di kanan atas (atau langsung pilih **BUAT** / **GABUNG**). Isi **Email / Username** dan **Password**, lalu tekan **MASUK** (atau klik **DAFTAR SEKARANG →** jika belum punya akun).
 
 <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card my-4">
-  <img src="/window/login.png" alt="Halaman login MemoryQuiz versi live" className="w-full object-cover" loading="lazy" />
-  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Halaman login — pilih Google atau Email/Username</figcaption>
+  <img src="/window/login.png" alt="Referensi tampilan halaman login MemoryQuiz" className="w-full object-cover" loading="lazy" />
+  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Halaman login — masuk dengan Email / Username + Password</figcaption>
 </figure>
 
 </Step>
 <Step>
 
 ### 2. Buat atau Gabung
-**Host:** klik **CREATE GAME** → pilih kuis → bagikan Room Code.
+**Host:** klik **BUAT** → pilih kuis → atur durasi, jumlah soal & mode → bagikan Room Code.
 <br></br>
-**Player:** cari **Join Game** → masukkan 6-digit kode dari Host.
+**Player:** klik **GABUNG** → masukkan kode 6-digit dari Host (atau klik **SCAN** QR) → pilih avatar → klik **GABUNG RUANG**.
 
 <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card my-4">
-  <img src="/window/join.png" alt="Halaman Join Game — masukkan Room Code 6 digit" className="w-full object-cover" loading="lazy" />
-  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Player masukkan 6-digit Room Code di halaman Join Game</figcaption>
+  <img src="/window/join.png" alt="Halaman Gabung Ruang — masukkan Kode Ruang 6 digit" className="w-full object-cover" loading="lazy" />
+  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Player masukkan Kode Ruang 6 digit atau scan QR di halaman Gabung</figcaption>
 </figure>
 
 </Step>
 <Step>
 
 ### 3. Main & Menang
-Cocokkan sepasang kartu yang sama untuk membuka soal, lalu jawab cepat dan tepat untuk naik ke puncak leaderboard!
+Selesaikan **Memory Challenge** dengan mencocokkan semua pasangan kartu, lalu jawab soal kuis secepat dan setepat mungkin (Memory Challenge akan muncul lagi setiap 3 soal terjawab). Di akhir game, lihat hasilmu dan buka **Statistik**!
 
 <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card my-4">
-  <img src="/window/kuisGame.png" alt="Gameplay MemoryQuiz — cocokkan kartu untuk membuka kuis" className="w-full object-cover" loading="lazy" />
-  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Cocokkan kartu → soal terbuka → jawab untuk dapat skor</figcaption>
+  <img src="/window/kuisGame.png" alt="Halaman Kuis MemoryQuiz — soal, timer, dan opsi jawaban" className="w-full object-cover" loading="lazy" />
+  <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Selesaikan Memory Challenge → jawab soal kuis A/B/C/D dengan cepat & tepat</figcaption>
 </figure>
 
 </Step>
@@ -108,22 +108,22 @@ Cocokkan sepasang kartu yang sama untuk membuka soal, lalu jawab cepat dan tepat
 
 | Fase | Yang Dilakukan | Tips |
 | --- | --- | --- |
-| 👀 Observasi | Hafalkan posisi kartu saat sempat terbuka | Fokus ke 2–3 pasang dulu |
-| 🃏 Pencocokan | Balik 2 kartu, cocokkan gambar yang sama | Jangan asal klik |
-| ❓ Quiz | Jawab 1 dari 4 opsi (A–D) secepat mungkin | Kecepatan + ketepatan = skor maksimal |
+| 👀 Preview (3 Detik) | Hafalkan posisi kartu saat semua kartu terbuka di awal putaran | Fokus ke 2–3 pasang dulu |
+| 🃏 Memory Challenge | Balik 2 kartu, cocokkan seluruh pasangan gambar yang sama | Salah 3x beruntun memicu acak ulang |
+| ❓ Quiz | Jawab soal pilihan ganda (4 opsi acak); tiap 3 soal kembali ke Memory Challenge | Ketepatan = skor, kecepatan = penentu seri |
 
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-6">
   <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card">
-    <img src="/window/playGame.png" alt="Fase mencocokkan kartu memori" className="aspect-video w-full object-cover" loading="lazy" />
-    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Fase Pencocokan — balik 2 kartu yang sama</figcaption>
+    <img src="/window/playGame.png" alt="Preview kartu memori terbuka selama 3 detik" className="aspect-video w-full object-cover" loading="lazy" />
+    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Preview 3 detik — hafalkan posisi pasangan kartu</figcaption>
   </figure>
   <figure className="overflow-hidden rounded-xl border border-fd-border bg-fd-card">
-    <img src="/window/playerResult.png" alt="Layar hasil player — peringkat dan skor akhir" className="aspect-video w-full object-cover" loading="lazy" />
-    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Layar Result — peringkat, skor, dan akurasi</figcaption>
+    <img src="/window/playerResult.png" alt="Layar hasil player — peringkat, skor, benar, waktu, dan tombol Statistik" className="aspect-video w-full object-cover" loading="lazy" />
+    <figcaption className="px-3 py-2 text-xs text-fd-muted-foreground text-center">Layar Result — peringkat, skor, jawaban benar, waktu, dan Statistik</figcaption>
   </figure>
 </div>
 
-> Detail lengkap ada di [Mekanik & Tingkat Kesulitan](/user/memoryquiz/mekanik).
+> Detail lengkap ada di [Mekanik & Tingkat Kesulitan](/user/mekanik).
 
 ---
 
@@ -133,13 +133,13 @@ Cocokkan sepasang kartu yang sama untuk membuka soal, lalu jawab cepat dan tepat
   <Card
     icon="CircleHelp"
     title="Panduan Host"
-    description="Langkah membuat sesi dari nol sampai START GAME."
-    href="/user/memoryquiz/host"
+    description="Langkah membuat sesi dari pilih kuis sampai Leaderboard & Statistik."
+    href="/user/host"
   />
   <Card
     icon="Gamepad2"
     title="Panduan Player"
-    description="Cara gabung room dan menjawab soal di balik kartu."
-    href="/user/memoryquiz/player"
+    description="Cara gabung room, bermain Memory Challenge, dan menjawab kuis."
+    href="/user/player"
   />
 </Cards>

@@ -133,14 +133,14 @@ Jangan baca dari atas ke bawah. Baca dari tombol hijau ke atas: tombol panggil `
 3. Paste kode huruf campur misal `K7P2MA` sebagai link → tidak terisi (keterbatasan regex digit-only, catat sebagai bug untuk diperbaiki)
 </Tab>
 <Tab value="Dua Merah">
-1. Kosongkan input, klik GABUNG (kalau bisa) → harus `roomCodeError`: *Kode ruang harus diisi*
-2. Isi kode ngawur `ZZZZZZ`, klik GABUNG → harus `roomError`: *Ruang tidak ditemukan*
-3. Perhatikan: error pertama tanpa loading, error kedua ada jeda loading karena panggil Supabase
+1. Isi kurang dari 6 karakter (mis. `123`), klik **GABUNG RUANG** → harus muncul `roomCodeError`: *Kode ruang harus 6 digit*
+2. Isi kode 6 karakter yang tidak ada (`ZZZZZZ`), klik **GABUNG RUANG** → harus muncul `roomError`: *Ruangan tidak ditemukan atau game sudah selesai*
+3. Perhatikan: error pertama tanpa loading, error kedua ada jeda loading karena memanggil Supabase
 </Tab>
 <Tab value="Tombol Mati-Hidup">
-1. Kosong → tombol mati, hover tidak membesar
+1. Kosong → tombol mati (`disabled` karena `!roomCode.trim()`), hover tidak membesar
 2. Isi 1 huruf → langsung hidup hijau
-3. Klik 2x cepat → tetap 1 request (karena `isJoiningRef`), teks berubah jadi `BERGABUNG...`
+3. Klik saat memproses → tombol `disabled` oleh `isJoining` sehingga tidak double-submit, teks berubah jadi `BERGABUNG...`
 </Tab>
 </Tabs>
 

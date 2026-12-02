@@ -70,8 +70,8 @@ Daftar kuis yang siap dipakai host (`AuthGuard` memastikan user sudah login).
 
 Jendela pratinjau yang muncul saat kartu kuis diklik.
 
-- Menampilkan judul, deskripsi, jumlah soal, bahasa, dan kategori.
-- Tekan tombol bermain sebagai Host atau **TRYOUT** untuk lanjut ke pengaturan.
+- Menampilkan judul, deskripsi, jumlah soal, bahasa, kategori, jumlah dimainkan, dan favorit.
+- Tekan **MULAI KUIS** untuk lanjut ke pengaturan sebagai Host, atau **LATIHAN** untuk mode Try Out mandiri (pada tangkapan layar versi sebelumnya berlabel **HOST** / **TRYOUT**).
 
 ---
 
@@ -157,23 +157,24 @@ Layar menampilkan hitung mundur 10–1 sebelum game dimulai.
 
 ### Memory Challenge
 
-![Tampilan gameplay kuis](/window/playGame.png)
-![Tampilan soal kuis bergambar](/window/playGame2.png)
+![Preview semua kartu memori terbuka di awal putaran](/window/playGame.png)
+![Papan kartu memori tertutup dengan timer dan penghitung pasangan](/window/playGame2.png)
 
 Permainan mencocokkan kartu di awal dan di sela-sela kuis untuk menguji ingatan.
 
-- Semua kartu menghadap ke bawah; buka **dua kartu** untuk mencari pasangan yang sama.
+- Di awal putaran, semua kartu terbuka selama **3 detik** untuk dihafal (*preview*), lalu menutup (`?`).
+- Buka **dua kartu** untuk mencari pasangan yang sama. Ada indikator **KOMBO** saat cocok berturut-turut, serta **penalti acak ulang kartu** jika salah 3 kali berturut-turut.
 - Jumlah kartu mengikuti tingkat kesulitan: **Mudah** 12 kartu (6 pasang), **Sedang** 16 kartu (8 pasang), **Sulit** 20 kartu (10 pasang).
-- Setelah selesai mencocokkan kartu, pemain masuk/kembali ke soal kuis, dan mini game muncul lagi setelah setiap **3 soal** terjawab.
+- Setelah seluruh pasangan cocok, pemain masuk/kembali ke soal kuis, dan mini game muncul lagi setelah setiap **3 soal** terjawab (selama masih ada soal tersisa).
 
 ### Halaman Kuis
 
-![Tampilan mini game memory card](/window/kuisGame.png)
+![Tampilan halaman kuis dengan bar progres, timer, dan opsi A-D](/window/kuisGame.png)
 
 Halaman utama menjawab soal: baca soal, pilih jawaban, dan ulangi sampai semua soal selesai.
 
-- Baca soal di atas (termasuk dukungan zoom gambar soal), lalu pilih salah satu dari opsi jawaban yang diacak.
-- Tersedia bar progres soal dan timer di layar.
+- Baca soal di atas (termasuk dukungan klik untuk zoom gambar soal maupun opsi), lalu pilih salah satu dari 4 opsi jawaban yang diacak.
+- Tersedia bar **PROGRES**, nomor soal, dan timer sinkron di layar.
 - Saat semua soal selesai atau waktu habis, kamu diarahkan ke halaman hasil.
 
 ---
@@ -186,9 +187,9 @@ Halaman utama menjawab soal: baca soal, pilih jawaban, dan ulangi sampai semua s
 
 Host memantau seluruh player secara langsung tanpa ikut menjawab soal.
 
-- Kartu tiap pemain menunjukkan fase saat ini (**QUIZ**, **GAME**, dll.) serta progres jumlah soal terjawab.
+- Kartu tiap pemain menunjukkan fase saat ini (**GAME**, **KUIS**, atau **SELESAI**) serta progres jumlah soal terjawab (`answered/total`).
 - Perkembangan diperbarui via Supabase Realtime dan BroadcastChannel tanpa refresh.
-- Tombol **Akhiri Game** menghentikan permainan dan membawa semua peserta ke hasil akhir.
+- Tombol **AKHIRI GAME** menghentikan permainan dan membawa semua peserta ke hasil akhir.
 
 ---
 
@@ -200,7 +201,8 @@ Host memantau seluruh player secara langsung tanpa ikut menjawab soal.
 
 Halaman akhir bagi player, menampilkan hasil pribadi.
 
-- Memperlihatkan peringkat (Juara 1, 2, 3, dst.), skor, jawaban benar, dan durasi waktu.
+- Memperlihatkan peringkat (`#1`, `#2`, dst.), skor, jawaban benar, dan durasi waktu.
+- Tersedia tombol mengambang di samping (atau bawah pada mobile) untuk kembali ke **Beranda** dan membuka **Statistik** (`app.gameforsmart.com/stat/[sessionId]?participant=...`).
 
 ### Leaderboard Host
 
@@ -208,8 +210,8 @@ Halaman akhir bagi player, menampilkan hasil pribadi.
 
 Halaman pemenang yang dilihat host di akhir permainan.
 
-- Podium untuk juara 1–3 lengkap dengan peringkat seluruh peserta.
-- Host dapat menekan **Mulai Ulang** untuk membuat room baru dengan kuis & pengaturan sama, atau kembali ke **Beranda**.
+- Podium untuk juara 1–3 lengkap dengan tabel peringkat seluruh peserta.
+- Host dapat menekan **Beranda**, **Mulai Ulang** (membuat room baru dengan kuis & pengaturan sama), atau **Statistik** (`app.gameforsmart.com/stat/[sessionId]`).
 
 ---
 
@@ -246,17 +248,17 @@ Halaman pemenang yang dilihat host di akhir permainan.
       ┌───────────────────────────────────────────────┐
       │                                               │
       ▼                                               │  tiap 3 soal terjawab
-  kuisGame  (Memory Challenge) ──► playGame/playGame2 │
-                                       (soal teks/gambar)
+  playGame / playGame2 (Memory Challenge) ──► kuisGame (soal kuis)
+                                                       │
       ▲                                               │
       └───────────────────────────────────────────────┘
                          │  permainan selesai
         ┌────────────────┴────────────────┐
         ▼                                 ▼
   playerResult                          host (monitor live)
-                         └────────────────┘
-                                  ▼
-                           hostRessult
+        │                                 │
+        ▼                                 ▼
+   Statistik                         hostRessult ──► Statistik
 ```
 
 <Callout type="info">
