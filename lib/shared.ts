@@ -16,6 +16,9 @@ export const gitConfig = {
   branch: 'main',
 };
 
+export const memoryGameRepoLabel = 'dodoo273/Memory-Quizezz';
+export const memoryGameRepoUrl = 'https://github.com/dodoo273/Memory-Quizezz';
+
 const getContentUrl = createGetUrl(docsContentRoute);
 const getUserContentUrl = createGetUrl(userContentRoute);
 
